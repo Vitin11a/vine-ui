@@ -157,7 +157,11 @@ pub fn parse_message(input: impl AsRef<[u8]>) -> Result<Message, ProtocolError> 
     match (message_type.as_ref().and_then(Value::as_str), fields.len()) {
         (Some(kind @ ("change" | "set")), 2) => {
             let id = take_id(fields.remove("id"))?;
-            let value = decode_scalar(fields.remove("value").ok_or(ProtocolError::InvalidEnvelope)?)?;
+            let value = decode_scalar(
+                fields
+                    .remove("value")
+                    .ok_or(ProtocolError::InvalidEnvelope)?,
+            )?;
             if kind == "change" {
                 Ok(Message::Change { id, value })
             } else {
@@ -168,7 +172,9 @@ pub fn parse_message(input: impl AsRef<[u8]>) -> Result<Message, ProtocolError> 
             id: take_id(fields.remove("id"))?,
         }),
         (Some("theme"), 1) => {
-            let theme = fields.remove("value").ok_or(ProtocolError::InvalidEnvelope)?;
+            let theme = fields
+                .remove("value")
+                .ok_or(ProtocolError::InvalidEnvelope)?;
             match theme.as_str() {
                 Some("dark") => Ok(Message::Theme(Theme::Dark)),
                 Some("light") => Ok(Message::Theme(Theme::Light)),

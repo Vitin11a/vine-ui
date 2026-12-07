@@ -21,7 +21,10 @@ fn parses_closed_message_variants() {
             id: "x".into(),
             value,
         };
-        assert_eq!(parse_message(encode_message(&message).unwrap()), Ok(message));
+        assert_eq!(
+            parse_message(encode_message(&message).unwrap()),
+            Ok(message)
+        );
     }
     assert_eq!(
         parse_message(r#"{"v":1,"type":"theme","value":"light"}"#),
@@ -69,15 +72,17 @@ fn rejects_invalid_fields_and_wire_data() {
 
 #[test]
 fn bounds_the_raw_json_depth_before_duplicate_resolution() {
-    let duplicate_value = |value: &str| {
-        format!(r#"{{"v":1,"type":"set","id":"x","value":{value},"value":1}}"#)
-    };
+    let duplicate_value =
+        |value: &str| format!(r#"{{"v":1,"type":"set","id":"x","value":{value},"value":1}}"#);
     let at_depth = |depth: usize| {
         let arrays = depth - 1;
         duplicate_value(&format!("{}0{}", "[".repeat(arrays), "]".repeat(arrays)))
     };
     assert!(parse_message(at_depth(MAX_JSON_DEPTH)).is_ok());
-    assert_eq!(parse_message(at_depth(MAX_JSON_DEPTH + 1)), Err(ProtocolError::InvalidJson));
+    assert_eq!(
+        parse_message(at_depth(MAX_JSON_DEPTH + 1)),
+        Err(ProtocolError::InvalidJson)
+    );
     assert!(parse_message(duplicate_value("1e100")).is_ok());
     let brackets = serde_json::to_string(&format!("\"{}", "[".repeat(MAX_JSON_DEPTH + 1))).unwrap();
     assert!(parse_message(duplicate_value(&brackets)).is_ok());
@@ -97,12 +102,22 @@ fn bounds_size_ids_and_numbers() {
         }),
         Err(ProtocolError::TooLarge)
     );
-    assert!(encode_message(&Message::Click { id: "a".repeat(128) }).is_ok());
+    assert!(encode_message(&Message::Click {
+        id: "a".repeat(128)
+    })
+    .is_ok());
     assert_eq!(
-        encode_message(&Message::Click { id: "a".repeat(129) }),
+        encode_message(&Message::Click {
+            id: "a".repeat(129)
+        }),
         Err(ProtocolError::InvalidId)
     );
-    for number in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, MAX_SCALAR_NUMBER + 1.0] {
+    for number in [
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        MAX_SCALAR_NUMBER + 1.0,
+    ] {
         assert_eq!(
             encode_message(&Message::Set {
                 id: "x".into(),

@@ -23,19 +23,25 @@ fn main() -> Result<(), Box<dyn Error>> {
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
         .with_permission_handler(|_| PermissionResponse::Deny)
         .with_download_started_handler(|_, _| false)
-        .with_ipc_handler(move |request| match parse_renderer_message(request.body()) {
-            Ok(message) => {
-                let _ = proxy.send_event(message);
-            }
-            Err(error) => eprintln!("Vine bridge: {error}"),
-        })
+        .with_ipc_handler(
+            move |request| match parse_renderer_message(request.body()) {
+                Ok(message) => {
+                    let _ = proxy.send_event(message);
+                }
+                Err(error) => eprintln!("Vine bridge: {error}"),
+            },
+        )
         .with_html(OFFLINE_HTML);
 
     #[cfg(target_os = "linux")]
     let webview = {
         use tao::platform::unix::WindowExtUnix;
         use wry::WebViewBuilderExtUnix;
-        builder.build_gtk(window.default_vbox().ok_or("missing GTK webview container")?)?
+        builder.build_gtk(
+            window
+                .default_vbox()
+                .ok_or("missing GTK webview container")?,
+        )?
     };
     #[cfg(not(target_os = "linux"))]
     let webview = builder.build(&window)?;
