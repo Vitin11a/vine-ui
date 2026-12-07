@@ -55,7 +55,7 @@ const ui = createVine({
 
 The default Vine branding uses the original supplied mark. Passing a custom name uses a neutral fallback unless you provide a mark. `themeTokens` maps `paper`, `sidebar`, `surface`, `hover`, `text`, `muted`, `border`, `accent`, `switchOn`, `switchOff`, and `radius` to their `--vine-*` CSS property names. Set overrides through `tokens` or CSS custom properties inherited from the mount container. Set `--vine-z-index` on the container to control stacking. Check text, focus, and control contrast in every theme you customize.
 
-The panel can be dragged, resized, collapsed to a compact sidebar, or minimized to a reopen button. The wordmark animation can be interrupted by a later window action or cleanup. Reduced motion removes wordmark and switch-knob motion while retaining brief color feedback.
+The panel can be dragged, resized, collapsed to a compact sidebar, or minimized to a reopen button. The wordmark animation can be interrupted by a later window action or cleanup. Reduced motion removes wordmark and switch-knob motion. Theme colors update immediately, including during a theme switch.
 
 ## Tabs, groups, and controls
 

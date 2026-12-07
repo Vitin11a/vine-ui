@@ -21,6 +21,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium
+        if: runner.os == 'Linux'
       - run: npm test
       - uses: actions/upload-artifact@v7.0.2
         if: always()
