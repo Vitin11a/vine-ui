@@ -1,0 +1,3 @@
+app.js -text whitespace=cr-at-eol
+preview-bridge.js -text whitespace=cr-at-eol
+styles.css -text whitespace=cr-at-eol

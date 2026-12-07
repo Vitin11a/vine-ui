@@ -1,6 +1,7 @@
 node_modules/
 packages/web/dist/
 examples/offline/
+examples/gallery/
 examples/web/dist/
 site/
 target/

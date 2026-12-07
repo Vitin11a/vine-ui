@@ -14,6 +14,7 @@ async function collect(directory, relative = '') {
   for (const entry of (await fs.readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
     if (excluded.has(entry.name) || entry.name.startsWith('.env') || entry.name.endsWith('.log')) continue;
     const name = relative ? `${relative}/${entry.name}` : entry.name;
+    if (name === 'examples/offline/demo.js') continue;
     const absolute = path.join(directory, entry.name);
     if (entry.isDirectory()) await collect(absolute, name);
     else if (entry.isFile()) files[`${prefix}/${name}`] = [new Uint8Array(await fs.readFile(absolute)), { mtime: new Date('2026-01-01T00:00:00Z') }];

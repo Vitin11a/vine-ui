@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(VineUI VERSION 0.2.0 LANGUAGES CXX)
+project(VineUI VERSION 0.2.1 LANGUAGES CXX)
 
 if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)

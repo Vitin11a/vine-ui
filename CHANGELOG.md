@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- Made the original Vine.exe mod menu the default quickstart and native WebView page.
+- Preserved the original menu markup, renderer, styles, sprites, wordmark and fonts as editable source.
+- Added a standalone `mod-menu.html` package asset with isolated simulated preview state and host close integration.
+- Kept the reusable component gallery separate at `?view=components`.
+- Added source-integrity and pixel-equivalence checks across all five original tabs.
+
 ## 0.2.0
 
 - Restricted active-tab shine to the icon and text; removed the background wash.

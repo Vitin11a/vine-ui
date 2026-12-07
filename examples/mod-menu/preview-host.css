@@ -1,0 +1,12 @@
+html[data-vine-preview-stage] { background: var(--stage) !important; }
+html[data-vine-preview-closed] body > :not(#vinePreviewReopen) { display: none !important; }
+#vinePreviewReopen {
+  position: fixed;
+  inset-block-start: max(16px, env(safe-area-inset-top));
+  inset-inline-start: max(16px, env(safe-area-inset-left));
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}

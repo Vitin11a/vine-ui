@@ -11,7 +11,8 @@ const server = http.createServer(async (request, response) => {
   if (!['GET', 'HEAD'].includes(request.method)) { response.writeHead(405).end(); return; }
   try {
     const url = new URL(request.url, 'http://127.0.0.1');
-    const pathname = decodeURIComponent(url.pathname === '/' ? '/examples/offline/index.html' : url.pathname);
+    const gallery = url.searchParams.get('view') === 'components' || url.searchParams.get('view') === 'gallery';
+    const pathname = decodeURIComponent(url.pathname === '/' ? (gallery ? '/examples/gallery/index.html' : '/examples/offline/index.html') : url.pathname);
     const file = path.resolve(root, '.' + pathname);
     if (!file.startsWith(root + path.sep)) { response.writeHead(403).end(); return; }
     if (!(await fs.stat(file)).isFile()) { response.writeHead(404).end(); return; }

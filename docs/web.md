@@ -2,9 +2,25 @@
 
 [Home](../README.md) · [Wire contract](contract.md) · [Desktop hosts](native.md) · [Roblox](luau.md)
 
-Build with `npm install` and `npm run build` at the repository root. The ESM entry at `packages/web/dist/index.js` includes the renderer's styles and assets, with TypeScript declarations at `packages/web/dist/index.d.ts`. In a classic-script page, load `packages/web/dist/vine-ui.global.js` and use `VineUI.createVine`.
+## Original Vine.exe menu
 
-To use the package in a bundler project, run `npm pack --workspace @vine-ui/core` from the built checkout. Install the resulting `vine-ui-core-0.2.0.tgz` from your application with `npm install <path-to-tarball>` and import the API from `@vine-ui/core`. The package is distributed through GitHub.
+Run `npm ci`, `npm run build` and `npm run dev` at the repository root. The local quickstart opens the original Vine.exe menu, including the Combat, Misc, ESP, Farm and Config tabs. After the build, you can also open `examples/offline/index.html` directly from disk. [Local quickstart](http://127.0.0.1:5182/)
+
+Use `packages/web/dist/mod-menu.html` as the standalone page in your app or load it as the main page in your WebView. The file bundles the original menu layout, scripts, styles, fonts and icons. Its preview bridge supplies simulated data and actions. The desktop host controls window transparency and click-through. A browser can show a black backdrop behind the panel.
+
+Edit `index.html`, `styles.css`, `app.js` or `preview-bridge.js` in `examples/mod-menu`, then run `npm run build` to regenerate both HTML outputs. [Editable menu source](../examples/mod-menu)
+
+The starter tests pin the original source bytes and panel rendering. If you intentionally customize those files, update the corresponding visual/source baselines as part of the change.
+
+## Package installation
+
+Run `npm pack --workspace @vine-ui/core` from the built checkout. Install the resulting `vine-ui-core-0.2.1.tgz` from your application with `npm install <path-to-tarball>`. The package is distributed through GitHub.
+
+The package exposes the standalone menu at `@vine-ui/core/mod-menu.html`. To serve it as a static file, copy `node_modules/@vine-ui/core/dist/mod-menu.html` into your app's public assets or bundle that file with your WebView app.
+
+## SDK for custom panels
+
+Use `createVine` to assemble custom panels by registering your own tabs, groups and controls. Import the SDK from `@vine-ui/core` in a bundler project. The ESM build at `packages/web/dist/index.js` includes styles and assets, with declarations at `packages/web/dist/index.d.ts`. In a classic-script page, load `packages/web/dist/vine-ui.global.js` and call `VineUI.createVine`. [Local component gallery](http://127.0.0.1:5182/examples/gallery/index.html?view=components)
 
 ## Mounting and cleanup
 
@@ -123,7 +139,7 @@ Restore validates the snapshot before applying values and applies them silently.
 
 ## Troubleshooting
 
-- If ESM loading fails from a `file:` URL, use `npm run dev` and open the page over HTTP. The generated offline example is intended to work from disk.
+- If your custom panel's ESM imports fail from a `file:` URL, serve the page over HTTP. The generated standalone menu opens directly from disk.
 - If your framework hides or moves the panel, check whether a transformed ancestor creates a new positioning context or a stacking context puts the panel behind other content. Attach the UI after the container exists and keep the container mounted until cleanup.
 - If a slider rejects a value, check `(value - min) / step` and the permitted range. If a select rejects `1`, check whether the registered option was the string `'1'`.
 - If native changes are missing, connect the bridge after registering the controls and inspect the result of `receive(json)`. See the [wire contract](contract.md).

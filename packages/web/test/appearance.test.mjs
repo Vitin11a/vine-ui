@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from 'playwright-core';
 
-const offlineDemo = new URL('../../../examples/offline/index.html', import.meta.url).href;
+const offlineDemo = new URL('../../../examples/gallery/index.html', import.meta.url).href;
 
 test('tabs keep filled glyphs and a local selection cue in both themes and rail widths', async t => {
   const browser = await chromium.launch({ executablePath: process.env.VINE_CHROME_EXECUTABLE || undefined });

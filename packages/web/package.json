@@ -1,6 +1,6 @@
 {
   "name": "@vine-ui/core",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A compact, framework-free control panel for browsers and WebViews",
   "license": "MIT",
   "type": "module",
@@ -8,6 +8,7 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./browser": "./dist/vine-ui.global.js"
+    "./browser": "./dist/vine-ui.global.js",
+    "./mod-menu.html": "./dist/mod-menu.html"
   }
 }

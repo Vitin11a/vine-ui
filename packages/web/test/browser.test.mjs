@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const bundle = fileURLToPath(new URL('../dist/vine-ui.global.js', import.meta.url));
-const offlineDemo = new URL('../../../examples/offline/index.html', import.meta.url).href;
+const offlineDemo = new URL('../../../examples/gallery/index.html', import.meta.url).href;
 let browser;
 
 before(async () => {
@@ -562,7 +562,7 @@ test('persistence restores only the requested panel namespace', async t => {
   assert.equal(await page.locator('[data-vine=persisted]').getByRole('button', { name: 'Expand sidebar' }).count(), 1);
 });
 
-test('the native demo runs from one offline file and accepts safe host data', async t => {
+test('the SDK gallery runs offline and accepts safe host data', async t => {
   const page = await openPage(t, { reducedMotion: 'reduce' });
   const errors = [];
   const external = [];
