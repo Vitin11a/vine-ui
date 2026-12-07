@@ -10,6 +10,8 @@ import { hasKeys, isId, isRecord, isTheme } from './protocol.js';
 
 export { connectHost, encodeMessage, parseMessage } from './protocol.js';
 export { tabIcons } from './dom.js';
+export { createCodeBlock, createSearchList, createActionRow } from './components.js';
+export { createShine, animateContent } from './motion.js';
 
 export const themeTokens = Object.freeze({
   paper: '--vine-paper', sidebar: '--vine-sidebar', surface: '--vine-surface', hover: '--vine-hover',
@@ -75,7 +77,7 @@ export function createVine(options = {}) {
   const branding = brandingOptions(options.branding);
   const {
     target = globalThis.document?.body, id, title = branding.name,
-    theme: initialTheme = 'dark', persist = false, reducedMotion = 'system',
+    theme: initialTheme = 'dark', persist = false, reducedMotion = 'system', onClose,
   } = options;
   const doc = target?.ownerDocument;
   const win = doc?.defaultView;
@@ -86,6 +88,7 @@ export function createVine(options = {}) {
   requireText(title, 'Panel title');
   if (!isTheme(initialTheme)) throw new TypeError('Theme must be dark or light');
   if (typeof persist !== 'boolean') throw new TypeError('persist must be a boolean');
+  if (onClose !== undefined && typeof onClose !== 'function') throw new TypeError('onClose must be a function');
   if (reducedMotion !== 'system' && typeof reducedMotion !== 'boolean') {
     throw new TypeError('reducedMotion must be a boolean or system');
   }
@@ -100,6 +103,7 @@ export function createVine(options = {}) {
   let minimized = saved?.minimized === true;
   let collapsed = saved?.collapsed === true;
   let destroyed = false;
+  let closing = false;
   let transition = 0;
   let dispatching = false;
   let nodeCount = 0;
@@ -139,7 +143,9 @@ export function createVine(options = {}) {
   fold.append(icon(doc, 'chevron'));
   const hide = button(doc, 'icon-action minimize', 'Minimize panel');
   hide.append(icon(doc, 'minimize'));
-  sidebarActions.append(fold, hide);
+  const close = button(doc, 'icon-action close', 'Close panel');
+  close.append(icon(doc, 'close'));
+  sidebarActions.append(fold, hide, close);
   sidebar.append(grip, nav, sidebarActions);
   const themeButton = button(doc, 'icon-action theme');
   header.append(heading, themeButton);
@@ -507,6 +513,12 @@ export function createVine(options = {}) {
   });
   listen(fold, 'click', () => setSidebarCollapsed(!collapsed));
   listen(hide, 'click', () => setMinimized(!minimized));
+  listen(close, 'click', () => {
+    if (destroyed || closing) return;
+    closing = true;
+    try { if (onClose) callListener(onClose); }
+    finally { destroy(); }
+  });
   listen(bubble, 'click', () => setMinimized(false));
   listen(themeButton, 'click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
   if (reducedMotion === 'system' && media?.addEventListener) {

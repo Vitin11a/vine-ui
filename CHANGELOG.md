@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- Restricted active-tab shine to the icon and text; removed the background wash.
+- Stacked fold, minimize and close in the sidebar footer, with optional `onClose` before cleanup.
+- Added reusable `createCodeBlock`, `createSearchList` and row/primary `createActionRow` components.
+- Added original `createShine` and `animateContent` helpers with motion preference and cancellation handling.
+- Added component examples, declarations and browser/lifecycle checks.
+- Updated native host examples so the sidebar close control closes the example window.
+
 ## 0.1.1
 
 - Replaced the default thin icons with compact filled Phosphor icons.

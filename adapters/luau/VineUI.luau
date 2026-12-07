@@ -23,6 +23,7 @@ export type WindowOptions = {
     logoImage: string?,
     theme: Theme?,
     tokens: { dark: ThemeTokens?, light: ThemeTokens? }?,
+    onClose: (() -> ())?,
     width: number?,
     height: number?,
     displayOrder: number?,
@@ -91,6 +92,11 @@ type Palette = { [string]: Color3 }
 
 local MARGIN = 8
 local HEADER_HEIGHT = 44
+local ACTION_SIZE = 36
+local TOUCH_ACTION_SIZE = 44
+local FOOTER_PADDING = 4
+local NAV_ICON_CENTER = 24
+local NAV_PADDING = 6
 local BUBBLE_SIZE = 44
 local MIN_WIDTH = 310
 local MIN_HEIGHT = 214
@@ -276,6 +282,7 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
     local theme: Theme = if config.theme == nil then "dark" else config.theme
     local motionPreference = config.reducedMotion
     local logoAsset = config.logoImage
+    local onClose = config.onClose
     local displayOrder = optionalNumber(config.displayOrder, 20, "Window displayOrder")
     local width = optionalNumber(config.width, DEFAULT_WIDTH, "Window width")
     local height = optionalNumber(config.height, DEFAULT_HEIGHT, "Window height")
@@ -286,6 +293,7 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
     assert(displayOrder % 1 == 0 and displayOrder >= -2147483648 and displayOrder <= 2147483647, "Window displayOrder must be a signed integer")
     assert(motionPreference == nil or motionPreference == "system" or typeof(motionPreference) == "boolean", "Invalid reducedMotion setting")
     assert(logoAsset == nil or (typeof(logoAsset) == "string" and logoAsset:match("^rbxassetid://[1-9][0-9]*$") ~= nil), "logoImage must be an rbxassetid:// URI")
+    assert(onClose == nil or typeof(onClose) == "function", "onClose must be a function")
 
     local palettes: { [string]: Palette } = { dark = table.clone(BASE_TOKENS.dark), light = table.clone(BASE_TOKENS.light) }
     if config.tokens ~= nil then
@@ -401,7 +409,7 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
     paintFill(panel, "panel")
 
     local header = frame(panel, "Header", UDim2.new(1, 0, 0, HEADER_HEIGHT))
-    local drag = frame(header, "DragArea", UDim2.new(1, -120, 1, 0))
+    local drag = frame(header, "DragArea", UDim2.new(1, -48, 1, 0))
     drag.Active = true
     local wordmark = frame(drag, "Wordmark", UDim2.fromOffset(36, HEADER_HEIGHT))
     local letters: { Letter } = {}
@@ -511,26 +519,42 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         end
     end
 
-    local function iconButton(name: string, symbol: string, offset: number): (TextButton, TextLabel)
-        local control = button(header, name, UDim2.fromOffset(36, 36), UDim2.new(1, offset, 0, 4))
-        round(control, 8)
-        showHover(control)
-        local glyph = label(control, "Icon", symbol, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), 18)
+    local function iconButton(container: GuiObject, name: string, symbol: string, position: UDim2?): (TextButton, TextLabel)
+        local control = button(container, name, UDim2.fromOffset(ACTION_SIZE, ACTION_SIZE), position)
+        control.Selectable = true
+        local glyph = label(control, "Icon", symbol, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), 18, FONT_BOLD)
         glyph.TextXAlignment = Enum.TextXAlignment.Center
-        paintText(glyph, "muted")
+        local hovered = false
+        local function paintIcon(colors: Palette)
+            glyph.TextColor3 = if hovered then colors.accent else colors.muted
+        end
+        keep(control.MouseEnter:Connect(function()
+            if not alive then return end
+            hovered = true
+            paintIcon(palette)
+        end))
+        keep(control.MouseLeave:Connect(function()
+            if not alive then return end
+            hovered = false
+            paintIcon(palette)
+        end))
+        paint(paintIcon)
         return control, glyph
     end
 
-    local sidebarButton, sidebarGlyph = iconButton("ToggleSidebar", "‹", -120)
-    local themeButton, themeGlyph = iconButton("ToggleTheme", "◐", -82)
-    local minimizeButton = iconButton("Minimize", "−", -44)
+    local themeButton, themeGlyph = iconButton(header, "ToggleTheme", "◐", UDim2.new(1, -44, 0, 4))
     local rail = frame(panel, "Sidebar", UDim2.new(0, 96, 1, -HEADER_HEIGHT), UDim2.fromOffset(0, HEADER_HEIGHT))
     rail.ClipsDescendants = true
     paintFill(rail, "rail")
     local nav = scroller(rail, "Tabs", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0))
     nav.ScrollBarThickness = 0
     stack(nav, 2)
-    padding(nav, 6, 4, 6)
+    padding(nav, NAV_PADDING, 4, 6)
+    local footer = frame(rail, "WindowActions", UDim2.new(1, 0, 0, 0))
+    local sidebarButton, sidebarGlyph = iconButton(footer, "ToggleSidebar", "‹")
+    local minimizeButton = iconButton(footer, "Minimize", "−")
+    local closeButton = iconButton(footer, "Close", "×")
+    local footerButtons = { sidebarButton, minimizeButton, closeButton }
 
     local content = frame(panel, "Content", UDim2.new(1, -96, 1, -HEADER_HEIGHT), UDim2.fromOffset(96, HEADER_HEIGHT))
     local empty = label(content, "Empty", "Add a tab to begin", UDim2.new(1, -28, 0, 36), UDim2.fromOffset(14, 5), 13)
@@ -557,7 +581,7 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
     local bubblePosition: Vector2? = nil
     local actualSize = desiredSize
     local usedRail = 96
-    local responsiveIcons: { (boolean) -> () } = {}
+    local tabLabelVisibility: { (boolean) -> () } = {}
 
     local function clampPosition(position: Vector2, size: Vector2): Vector2
         local bounds = safe.AbsoluteSize
@@ -619,7 +643,19 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         local autoFold = actualSize.X < 286
         local folded = collapsed or autoFold
         usedRail = if folded then 48 elseif actualSize.X < 480 then 88 else 96
-        rail.Size = UDim2.new(0, usedRail, 1, -HEADER_HEIGHT)
+        local railHeight = math.max(0, actualSize.Y - HEADER_HEIGHT)
+        local actionSize = if UserInputService.TouchEnabled then TOUCH_ACTION_SIZE else ACTION_SIZE
+        local navReserve = math.min(42, math.floor(railHeight / 4))
+        local actionHeight = math.max(0, math.min(actionSize, math.floor((railHeight - navReserve - FOOTER_PADDING) / #footerButtons)))
+        local footerHeight = math.min(railHeight, actionHeight * #footerButtons + FOOTER_PADDING)
+        rail.Size = UDim2.fromOffset(usedRail, railHeight)
+        nav.Size = UDim2.new(1, 0, 1, -footerHeight)
+        footer.Size = UDim2.new(1, 0, 0, footerHeight)
+        footer.Position = UDim2.new(0, 0, 1, -footerHeight)
+        for index, control in footerButtons do
+            control.Size = UDim2.fromOffset(actionSize, actionHeight)
+            control.Position = UDim2.fromOffset(NAV_ICON_CENTER - actionSize / 2, (index - 1) * actionHeight)
+        end
         content.Position = UDim2.fromOffset(usedRail, HEADER_HEIGHT)
         content.Size = UDim2.new(1, -usedRail, 1, -HEADER_HEIGHT)
         sidebarGlyph.Text = if folded then "›" else "‹"
@@ -627,10 +663,10 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         sidebarButton.Active = not autoFold
         sidebarButton.Selectable = not autoFold
         grip.Visible = UserInputService.MouseEnabled and actualSize.X >= MIN_WIDTH and actualSize.Y >= MIN_HEIGHT
-        for _, refresh in responsiveIcons do
+        for _, refresh in tabLabelVisibility do
             refresh(folded)
         end
-        local availableBrand = math.max(0, actualSize.X - 128)
+        local availableBrand = math.max(0, actualSize.X - 56)
         local brandWidth = math.min(availableBrand, letterX + 38)
         wordmark.Size = UDim2.fromOffset(brandWidth, HEADER_HEIGHT)
         fullWord.Size = UDim2.fromOffset(math.max(0, brandWidth - 34), HEADER_HEIGHT)
@@ -844,7 +880,7 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         closeMenu()
         cancelMotion(false)
         table.clear(paints)
-        table.clear(responsiveIcons)
+        table.clear(tabLabelVisibility)
         table.clear(letters)
         table.clear(controls)
         table.clear(controlIds)
@@ -1163,19 +1199,16 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         round(target, 7)
         local active = false
         local hovered = false
-        local iconSlot = frame(target, "IconSlot", UDim2.fromOffset(24, 37))
-        local shine = frame(iconSlot, "Shine", UDim2.fromOffset(24, 24), UDim2.fromScale(0.5, 0.5))
-        shine.AnchorPoint = Vector2.new(0.5, 0.5)
-        round(shine, 12)
-        local iconLabel = label(iconSlot, "Icon", tabIcon, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), 14, FONT_BOLD)
+        local iconLabel = label(target, "Icon", tabIcon, UDim2.fromOffset(24, 37), UDim2.fromOffset(NAV_ICON_CENTER - NAV_PADDING - 12, 0), 14, FONT_BOLD)
         iconLabel.TextXAlignment = Enum.TextXAlignment.Center
-        iconLabel.ZIndex = 2
-        local nameLabel = label(target, "Label", tabLabel, UDim2.new(1, -27, 1, 0), UDim2.fromOffset(25, 0), 12)
+        local nameLabel = label(target, "Label", tabLabel, UDim2.new(1, -33, 1, 0), UDim2.fromOffset(31, 0), 12)
         local function paintTab(colors: Palette)
-            shine.BackgroundColor3 = colors.accent
-            shine.BackgroundTransparency = if active then 0.94 elseif hovered then 0.97 else 1
             iconLabel.TextColor3 = if active or hovered then colors.accent else colors.muted
             nameLabel.TextColor3 = if active or hovered then colors.text else colors.muted
+            iconLabel.TextStrokeColor3 = colors.accent
+            nameLabel.TextStrokeColor3 = colors.text
+            iconLabel.TextStrokeTransparency = if active then 0.98 else 1
+            nameLabel.TextStrokeTransparency = if active then 0.99 else 1
             nameLabel.Font = if active then FONT_BOLD else FONT
         end
         local function highlight(pressed: boolean)
@@ -1194,10 +1227,9 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         end))
         paint(paintTab)
         local function tabLayout(folded: boolean)
-            iconSlot.Position = if folded then UDim2.new(0.5, -12, 0, 0) else UDim2.fromOffset(1, 0)
             nameLabel.Visible = not folded
         end
-        table.insert(responsiveIcons, tabLayout)
+        table.insert(tabLabelVisibility, tabLayout)
         tabLayout(usedRail == 48)
 
         local page = scroller(content, "Page_" .. tabId, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0))
@@ -1300,6 +1332,13 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
     keep(minimizeButton.Activated:Connect(function()
         if alive then setMinimized(true) end
     end))
+    local closing = false
+    keep(closeButton.Activated:Connect(function()
+        if not alive or closing then return end
+        closing = true
+        if onClose then invoke(onClose) end
+        window:Destroy()
+    end))
     keep(drag.InputBegan:Connect(function(input)
         local start = pointer(input)
         local origin = panelPosition or panel.AbsolutePosition - safe.AbsolutePosition
@@ -1377,6 +1416,7 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         closeMenu()
     end))
     keep(UserInputService:GetPropertyChangedSignal("MouseEnabled"):Connect(layout))
+    keep(UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(layout))
     keep(GuiService:GetPropertyChangedSignal("ReducedMotionEnabled"):Connect(function()
         if alive and reducedMotion() then cancelMotion(true) end
     end))

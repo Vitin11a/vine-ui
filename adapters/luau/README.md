@@ -30,7 +30,7 @@ window:Restore(snapshot)
 
 ## Window options
 
-All options are optional. The default size is 514 × 340 pixels and the panel starts centered with a dark palette. Width and height fit within Roblox's core UI safe area. Drag the open panel by its header. On mouse-enabled clients, drag its bottom-right corner to resize. A minimized window appears as a movable reopen bubble.
+All options are optional. The default size is 514 × 340 pixels and the panel starts centered with a dark palette. Width and height fit within Roblox's core UI safe area. Drag the open panel by its header. On mouse-enabled clients, drag its bottom-right corner to resize. The sidebar footer contains the fold, minimize, and close controls. A minimized window appears as a movable reopen bubble. Closing disposes of the window with `Destroy()`.
 
 | Option | Value |
 | --- | --- |
@@ -39,6 +39,7 @@ All options are optional. The default size is 514 × 340 pixels and the panel st
 | `logoImage` | Optional `rbxassetid://<digits>` URI for your uploaded image. |
 | `theme` | `dark` or `light`. |
 | `tokens` | Optional `{ dark = {...}, light = {...} }` maps of `Color3` overrides. |
+| `onClose` | Optional callback that runs before the sidebar close button disposes of the window. A direct `Destroy()` call skips the callback. |
 | `width`, `height` | Positive initial pixel dimensions up to 10,000. The viewport governs the actual size. |
 | `displayOrder` | `ScreenGui.DisplayOrder` integer, default `20`. Use distinct orders if overlapping windows need a consistent stacking order. |
 | `parent` | Explicit `PlayerGui`. Defaults to the local player's `PlayerGui`. |
@@ -82,7 +83,7 @@ Callbacks run synchronously after the committed state changes. If a callback emi
 
 ## Native rendering and logo
 
-Roblox renders the panel through `ScreenGui` using Builder Sans, Roboto Mono, and native glyphs for the tab icons. The selected tab brightens its label and adds a faint spot behind its icon. Text fields use a lighter or darker fill when focused, and buttons retain Roblox's gamepad selection cue. Roblox GUI primitives render these effects and the staggered wordmark motion. CSS, inline SVG, and browser shaders require the web adapter. [Roblox ScreenGui](https://create.roblox.com/docs/reference/engine/classes/ScreenGui), [Font options](https://create.roblox.com/docs/reference/engine/enums/Font)
+Roblox renders the panel through `ScreenGui` using Builder Sans, Roboto Mono, and native glyphs for the tab icons. The selected tab brightens its label and icon with faint emphasis along their edges. Text fields use a lighter or darker fill when focused, and buttons retain Roblox's gamepad selection cue. Roblox GUI primitives render these effects and the staggered wordmark motion. CSS, inline SVG, and browser shaders require the web adapter. [Roblox ScreenGui](https://create.roblox.com/docs/reference/engine/classes/ScreenGui), [Font options](https://create.roblox.com/docs/reference/engine/enums/Font)
 
 The stock mark is a styled `V` in both the header and the reopen bubble. To render the exact Vine mark, upload the provided artwork as a transparent image through Roblox Studio and pass its image asset ID as `logoImage`. The image must be available to the experience. The V stays visible while it loads and remains the fallback if Roblox cannot load it. The wordmark animation cancels when the panel minimizes, the viewport runs out of room, Reduce Motion is enabled, or the window is destroyed. [Roblox ImageLabel](https://create.roblox.com/docs/reference/engine/classes/ImageLabel), [Roblox accessibility settings](https://create.roblox.com/docs/production/publishing/accessibility)
 

@@ -4,7 +4,7 @@
 
 Vine UI is a toolkit for floating, tabbed control panels. Build the panel with JavaScript, host the same Web renderer in a C++ or Rust desktop app, or use the native Luau module in Roblox. Each renderer supports toggles, sliders, selects, text inputs, buttons, and labels.
 
-Version 0.1.1 uses compact filled Web icons, restrained neutral selection shine, and borderless fields. Select pickers stay themed instead of opening an operating-system blue menu.
+Version 0.2.0 adds reusable code, search and action components, plus original shine and entry-motion helpers. Active selection lights only the icon and text. Fold, minimize and close stack vertically in the sidebar. Fields and select pickers keep their neutral, borderless appearance.
 
 ![Vine UI dark theme](docs/assets/preview-dark.png)
 
@@ -50,7 +50,15 @@ For a plain browser page, save this HTML as `my-tools.html` in the repository ro
 </script>
 ```
 
-The classic-script bundle at `packages/web/dist/vine-ui.global.js` exports `VineUI.createVine`. Use it when your page loads regular `<script>` tags. The Web package is named `@vine-ui/core`. Build it from this repository and import a local copy in your project. Version 0.1.1 is distributed through GitHub.
+The classic-script bundle at `packages/web/dist/vine-ui.global.js` exports `VineUI.createVine`. Use it when your page loads regular `<script>` tags. The Web package is named `@vine-ui/core`. Build it from this repository and import a local copy in your project. Version 0.2.0 is distributed through GitHub.
+
+## Content components
+
+The [Web component API](docs/web.md#reusable-content-components) includes code blocks, search lists, action rows and full-width primary buttons. `createShine` and `animateContent` are optional, original Vine effects. The code and search components adapt Beautiful UI under MIT; no React Bits source is redistributed. [Source and license notes](THIRD_PARTY_NOTICES.md).
+
+Open the [component demo](http://127.0.0.1:5182/?view=components) after starting the local server.
+
+![Vine content components on desktop and mobile](docs/assets/preview-components.png)
 
 ## Platform guides
 

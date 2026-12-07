@@ -1,5 +1,7 @@
 export type JsonScalar = string | number | boolean | null;
 export type Theme = 'dark' | 'light';
+export * from './components.js';
+export * from './motion.js';
 export const tabIcons: readonly ['grid', 'activity', 'sliders', 'settings', 'info', 'folder'];
 export type TabIcon = typeof tabIcons[number];
 
@@ -30,6 +32,7 @@ export interface VineOptions {
   theme?: Theme;
   persist?: boolean;
   reducedMotion?: boolean | 'system';
+  onClose?(): void;
   branding?: { name?: string; mark?: string | null };
   tokens?: Partial<Record<ThemeTokenKey, string>>;
 }

@@ -1,0 +1,264 @@
+.vine-component {
+  --vine-component-ink: var(--ink, var(--vine-text, #f0f0f0));
+  --vine-component-muted: var(--muted, var(--vine-muted, #aaa));
+  --vine-component-paper: var(--paper, var(--vine-paper, #101010));
+  --vine-component-surface: var(--surface, var(--vine-surface, #1b1b1b));
+  --vine-component-hover: var(--hover, var(--vine-hover, #262626));
+  --vine-component-focus-fill: color-mix(in srgb, var(--vine-component-surface), var(--vine-component-ink) 9%);
+  --vine-component-focus-glow: color-mix(in srgb, var(--vine-component-ink) 64%, transparent);
+  --vine-component-radius: 7px;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  margin: 0;
+  background: var(--vine-component-paper);
+  color: var(--vine-component-ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.vine-component :where(*) { box-sizing: border-box; }
+.vine-component [hidden] { display: none !important; }
+
+.vine-component .vine-component-button {
+  appearance: none;
+  border: 0;
+  border-radius: var(--vine-component-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .vine-component .vine-component-button:hover { background: var(--vine-component-hover); }
+}
+
+.vine-component .vine-component-button:focus-visible,
+.vine-component .vine-component-code-body:focus-visible,
+.vine-component .vine-component-search-field:focus-within {
+  outline: 0;
+  background-color: var(--vine-component-focus-fill);
+  box-shadow: inset 0 -7px 11px -5px var(--vine-component-focus-glow);
+}
+
+@supports selector(:has(*)) {
+  .vine-component .vine-component-search-field:focus-within:not(:has(.vine-component-input:focus-visible)) {
+    background-color: var(--vine-component-surface);
+    box-shadow: none;
+  }
+}
+
+.vine-component .vine-component-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.vine-component svg {
+  display: block;
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+}
+
+.vine-component .vine-component-text {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.vine-component .vine-component-detail {
+  margin-block-start: 1px;
+  color: var(--vine-component-muted);
+  font-size: 12px;
+}
+
+.vine-component-code-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-block-size: 38px;
+  padding: 3px 4px 3px 0;
+}
+
+.vine-component-filename {
+  flex: 1 0 4em;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--vine-mono, 'IBM Plex Mono'), ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.vine-component-copy-status {
+  color: var(--vine-component-muted);
+  font-size: 12px;
+}
+
+.vine-component-copy-status:empty { position: absolute; }
+
+.vine-component .vine-component-copy {
+  min-block-size: 30px;
+  min-inline-size: 48px;
+  padding-inline: 8px;
+  color: var(--vine-component-muted);
+  font-size: 12px;
+}
+
+.vine-component-code-body {
+  display: flex;
+  max-block-size: 18rem;
+  overflow: auto;
+  border-radius: var(--vine-component-radius);
+  background: var(--vine-component-surface);
+  font: 12px/1.65 var(--vine-mono, 'IBM Plex Mono'), ui-monospace, monospace;
+}
+
+.vine-component-code-body pre,
+.vine-component-code-body code { margin: 0; font: inherit; }
+
+.vine-component-code-body pre {
+  padding: 8px 12px 8px 0;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.vine-component-gutter {
+  position: sticky;
+  inset-inline-start: 0;
+  align-self: flex-start;
+  flex: none;
+  min-inline-size: 3ch;
+  padding: 8px 10px;
+  background-color: inherit;
+  color: var(--vine-component-muted);
+  text-align: end;
+  white-space: pre;
+  user-select: none;
+}
+
+.vine-component-copy-field {
+  position: fixed;
+  inset: 0 auto auto 0;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vine-component-search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 42px;
+  padding-inline: 12px 5px;
+  border-radius: var(--vine-component-radius);
+  background: var(--vine-component-surface);
+  color: var(--vine-component-muted);
+}
+
+.vine-component .vine-component-input {
+  appearance: none;
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 42px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--vine-component-ink);
+  font: inherit;
+}
+
+.vine-component-input::placeholder { color: var(--vine-component-muted); opacity: 1; }
+.vine-component-input::-webkit-search-cancel-button { display: none; }
+
+.vine-component .vine-component-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  padding: 0;
+}
+
+.vine-component-results {
+  display: grid;
+  gap: 1px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vine-component .vine-component-result {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding: 6px 12px;
+  text-align: start;
+}
+
+.vine-component-search-status {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--vine-component-muted);
+  text-align: center;
+}
+
+.vine-component .vine-component-action-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 8px 10px;
+  text-align: start;
+}
+
+.vine-component-action-tail {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  color: var(--vine-component-muted);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.vine-component .vine-component-primary {
+  justify-content: center;
+  padding-inline: 14px;
+  background: #f0f0f0;
+  color: #141414;
+  font-weight: 650;
+  text-align: center;
+}
+
+.vine-component-primary .vine-component-detail { color: #535353; }
+.vine-component .vine-component-primary:focus-visible {
+  --vine-component-focus-glow: #7779;
+  background-color: #ddd;
+}
+.vine-component .vine-component-primary:active { background: #d5d5d5; }
+
+@media (hover: hover) {
+  .vine-component .vine-component-primary:hover { background: #ddd; }
+}
+
+@media (forced-colors: active) {
+  .vine-component .vine-component-button:focus-visible,
+  .vine-component .vine-component-code-body:focus-visible,
+  .vine-component .vine-component-search-field:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

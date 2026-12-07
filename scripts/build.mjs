@@ -23,11 +23,12 @@ const shared = {
   loader: { '.css': 'text', '.ttf': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' },
   legalComments: 'eof',
   logLevel: 'warning',
-  banner: { js: '/*! Vine UI ' + version + ' | MIT. Embedded Manrope / IBM Plex Mono: OFL-1.1; Phosphor icons: MIT. See licenses/ and THIRD_PARTY_NOTICES.md. */' }
+  banner: { js: '/*! Vine UI ' + version + ' | MIT. Beautiful UI adaptations / Phosphor icons: MIT. Embedded Manrope / IBM Plex Mono: OFL-1.1. See licenses/ and THIRD_PARTY_NOTICES.md. */' }
 };
 await build({ ...shared, entryPoints: [path.join(pkg, 'src/index.js')], outfile: path.join(out, 'index.js'), format: 'esm' });
 await build({ ...shared, entryPoints: [path.join(pkg, 'src/index.js')], outfile: path.join(out, 'vine-ui.global.js'), format: 'iife', globalName: 'VineUI' });
 await fs.copyFile(path.join(pkg, 'src/index.d.ts'), path.join(out, 'index.d.ts'));
+for (const file of ['components.d.ts', 'motion.d.ts']) await fs.copyFile(path.join(pkg, 'src', file), path.join(out, file));
 await fs.writeFile(path.join(out, 'style.css'), (await fs.readFile(path.join(pkg, 'src/style.css'), 'utf8')) + '\n' + (await fs.readFile(path.join(pkg, 'src/select.css'), 'utf8')));
 
 const offline = path.join(root, 'examples/offline');

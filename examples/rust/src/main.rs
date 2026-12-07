@@ -59,6 +59,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 event: WindowEvent::CloseRequested,
                 ..
             } if window_id == window.id() => *control_flow = ControlFlow::Exit,
+            Event::UserEvent(Message::Click { id }) if id == "window.close" => {
+                *control_flow = ControlFlow::Exit;
+            }
             Event::UserEvent(Message::Click { id }) if id == "apply" => {
                 if let Err(error) = webview.evaluate_script(&status_update) {
                     eprintln!("Vine bridge: could not deliver the status update: {error}");

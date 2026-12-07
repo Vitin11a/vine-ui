@@ -126,3 +126,7 @@ window.vineConnection = connectHost(ui, { send: sendToNative });
 Bind `sendToNative` through the platform API, as in the sample hosts. Parse incoming renderer messages with `parse_renderer_message` before dispatch. Map a known control ID to the relevant application operation. To close the integration, disconnect the bridge and destroy the panel or close the WebView.
 
 If configuration cannot find the offline HTML, build the Web assets first. If Linux reports missing WebKit libraries, check that the development package exports the required `pkg-config` name. If the window opens and messages fail, verify that the renderer has mounted, `window.vineConnection` exists, and the control ID matches the loaded page. Windows requires the WebView2 Runtime at execution time even when the executable built successfully.
+
+## Sidebar close control
+
+The shared demo uses `onClose` to send `{ "v": 1, "type": "click", "id": "window.close" }`. Both example hosts handle this demo-specific action by closing their window. It uses the existing v1 click envelope, not a new protocol type. Other applications choose their own host-window behavior in `onClose`; without a callback, Vine only destroys its panel.

@@ -44,6 +44,11 @@ void receive_renderer_message(const char* call_id, const char* request, void* co
     }
 
     const auto& message = std::get<vine_ui::Message>(parsed);
+    if (const auto* click = std::get_if<vine_ui::Click>(&message); click && click->id == "window.close") {
+        webview_return(webview, call_id, 0, R"({"ok":true})");
+        webview_terminate(webview);
+        return;
+    }
     if (const auto* change = std::get_if<vine_ui::Change>(&message)) {
         std::cout << "Vine changed " << change->id << '\n';
     }

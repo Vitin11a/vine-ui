@@ -4,7 +4,7 @@
 
 Build with `npm install` and `npm run build` at the repository root. The ESM entry at `packages/web/dist/index.js` includes the renderer's styles and assets, with TypeScript declarations at `packages/web/dist/index.d.ts`. In a classic-script page, load `packages/web/dist/vine-ui.global.js` and use `VineUI.createVine`.
 
-To use the package in a bundler project, run `npm pack --workspace @vine-ui/core` from the built checkout. Install the resulting `vine-ui-core-0.1.1.tgz` from your application with `npm install <path-to-tarball>` and import the API from `@vine-ui/core`. The package is distributed through GitHub.
+To use the package in a bundler project, run `npm pack --workspace @vine-ui/core` from the built checkout. Install the resulting `vine-ui-core-0.2.0.tgz` from your application with `npm install <path-to-tarball>` and import the API from `@vine-ui/core`. The package is distributed through GitHub.
 
 ## Mounting and cleanup
 
@@ -39,6 +39,7 @@ Create one window per mount. Windows have independent controls and event subscri
 | `width`, `height`, `x`, `y` | Initial size and position in CSS pixels. Defaults to `580 × 400`, centered and clamped to the viewport |
 | `id`, `persist` | Opt in to `localStorage` with `persist: true` and a stable, unique `id`. Use a separate ID for every concurrently persisted panel. The persisted record includes window position, size, sidebar state, and minimized state alongside the snapshot |
 | `reducedMotion` | `'system'` follows `prefers-reduced-motion`. `true` reduces motion explicitly. `false` enables motion explicitly |
+| `onClose` | Optional notification before the sidebar close button destroys the panel. Programmatic `destroy()` does not invoke it |
 | `branding` | `{ name?, mark? }`. Use `mark: null` to select the neutral fallback, or supply a plain-text mark of at most four Unicode code points |
 | `tokens` | Partial map of theme token names to CSS values |
 
@@ -57,7 +58,7 @@ The default Vine branding uses the original supplied mark. Passing a custom name
 
 The panel can be dragged, resized, collapsed to a compact sidebar, or minimized to a reopen button. The wordmark animation can be interrupted by a later window action or cleanup. Reduced motion removes wordmark and switch-knob motion. Theme colors update immediately, including during a theme switch.
 
-The default style uses filled Phosphor icons and a localized neutral shine for the active tab, without a sidebar stroke or boxed selected row. Fields use neutral surfaces and soft keyboard-focus shading; forced-colors mode keeps explicit outlines for visibility. Select menus use a themed combobox/listbox rather than an operating-system picker. Arrow keys move through options, Enter or Space confirms, Escape cancels, and Tab confirms before advancing focus. A native top-layer popover avoids clipping where supported; a bounded fixed layer provides the same themed menu in older WebViews.
+The default style uses filled Phosphor icons and a neutral shine on the active tab's icon and text, without a background wash, sidebar stroke or boxed selected row. Fields use neutral surfaces and soft keyboard-focus shading; forced-colors mode keeps explicit outlines for visibility. Select menus use a themed combobox/listbox rather than an operating-system picker. Arrow keys move through options, Enter or Space confirms, Escape cancels, and Tab confirms before advancing focus. A native top-layer popover avoids clipping where supported; a bounded fixed layer provides the same themed menu in older WebViews. Fold, minimize and close stack vertically in the sidebar footer. Minimize keeps the state and exposes a reopen button; close cleans up the panel.
 
 ## Tabs, groups, and controls
 
@@ -77,6 +78,36 @@ All IDs match `[A-Za-z0-9_.:-]{1,128}`. Tab IDs are unique per window, group IDs
 | `addLabel` | Read-only display with `value` of any JSON scalar type, default `''`. Use `setValue` to update it from code |
 
 Use `onChange(value, event)` on a value control to bind a local callback. A button's `onClick(event)` receives the click event. `ui.on(type, handler)` observes changes across the window and returns an unsubscribe function. Events are `{ type: 'change', id, value }`, `{ type: 'click', id }`, or `{ type: 'destroy' }`. A same-value write emits no change. A regular `ui.setValue(id, value)` is silent, and `ui.setValue(id, value, { emit: true })` opts into change callbacks and bridge forwarding. Read current state with `ui.getValue(id)`.
+
+## Reusable content components
+
+Import these factories from `@vine-ui/core`. Append their `element` to an HTML container or pass it to `tab.addContent`. They inherit the panel's theme and fonts. Outside a panel, they use neutral fallback styles. Each component owns its own state; these values are not registered as panel controls or carried on the JSON bridge.
+
+| Factory | Options and handle |
+| --- | --- |
+| `createCodeBlock` | `{ code, filename?, label?, document?, onCopy? }`; handle has `setCode(code)`, `element`, `destroy()`. Renders literal text with a line gutter and copy feedback |
+| `createSearchList` | `{ items: [{ id, label, description? }] (single-line labels), label?, placeholder?, document?, onSelect? }`; handle has `setItems(items)`, `element`, `destroy()`. Filters locally and supports keyboard selection |
+| `createActionRow` | `{ label, description?, actionLabel?, icon?, variant?: 'row' | 'primary', document?, onAction? }`; handle has `element`, `destroy()`. Row layout uses a trailing action; primary layout uses a full-width centered button |
+| `createShine` | `{ text, document?, trigger?, duration?, reducedMotion? }`; handle has `element`, `replay()`, `destroy()`. Uses one short, neutral text emphasis on pointer entry, focus or replay. Destruction stops the effect and leaves the readable text |
+| `animateContent` | `(element, { duration?, reducedMotion? }?)` returns `{ cancel() }`. A single opacity/translation entrance; cancellation exposes the original styles |
+
+Content-component destruction removes its element and releases its listeners and pending copy feedback. Register these cleanups with the panel's destroy event when mounting inside Vine. Motion defaults to the system preference, accepts explicit boolean overrides, and clamps duration to 150–1200 ms. It has no persistent loop.
+
+`createCodeBlock` and `createSearchList` adapt Beautiful UI's MIT components. The action row and motion helpers are original Vine code. React Bits supplied visual references; its source is not included. See [third-party notices](../THIRD_PARTY_NOTICES.md).
+
+```js
+import { createVine, createCodeBlock, createActionRow } from '@vine-ui/core';
+
+const ui = createVine({ title: 'Tools' });
+const tab = ui.addTab({ id: 'samples', label: 'Samples', icon: 'folder' });
+const code = createCodeBlock({ code: 'print("Ready")', filename: 'sample.luau' });
+const action = createActionRow({ label: 'Create item', variant: 'primary', onAction() {
+  code.setCode('print("Item created")');
+} });
+tab.addContent(code.element);
+tab.addContent(action.element);
+ui.on('destroy', () => { code.destroy(); action.destroy(); });
+```
 
 ## State and serialization
 

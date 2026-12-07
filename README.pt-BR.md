@@ -4,7 +4,7 @@
 
 O Vine UI é um kit para montar painéis flutuantes com abas e controles. O navegador e os exemplos desktop em C++ e Rust usam o mesmo renderizador Web. No Roblox, o módulo Luau cria os controles com os componentes nativos do jogo.
 
-A versão 0.1.1 traz ícones Web preenchidos, seleção com brilho neutro discreto e campos sem contornos rígidos. Os seletores usam uma lista no tema do painel, sem abrir o menu azul do sistema.
+A versão 0.2.0 inclui blocos de código, busca, linhas de ação e botões principais largos. O shine fica no texto e no ícone, sem mancha atrás. Recolher, minimizar e fechar ficam em coluna na lateral. Os efeitos de entrada e brilho são implementações próprias da Vine; os componentes de código e busca adaptam o Beautiful UI sob MIT.
 
 ![Vine UI em tema escuro](docs/assets/preview-dark.png)
 
@@ -55,3 +55,9 @@ Para integrar a um framework, crie o painel depois que seu elemento contêiner e
 - **Roblox** – sincronize o exemplo com Rojo ou copie o `ModuleScript` para `ReplicatedStorage` e inicialize o painel de um `LocalScript`. Abra o jogo no modo Play do Studio para testar a interface. [Integração Luau](docs/luau.md)
 
 Use `npm test` para os testes Web. Consulte o [guia de contribuição](CONTRIBUTING.md) para validar mudanças e os [avisos de terceiros](THIRD_PARTY_NOTICES.md) antes de redistribuir os arquivos gerados.
+
+## Componentes reutilizáveis
+
+Veja a [API dos componentes](docs/web.md#reusable-content-components) e a [prévia dos componentes](http://127.0.0.1:5182/?view=components) com o servidor local aberto. As integrações Web, C++ e Rust usam os mesmos componentes. Os efeitos respeitam movimento reduzido.
+
+![Componentes Vine no desktop e celular](docs/assets/preview-components.png)
