@@ -1,0 +1,100 @@
+.chrome {
+  --select-shine: #ffffff20;
+  --select-selected: #ffffff12;
+  --select-active: #ffffff23;
+  --select-hover: #ffffff0e;
+  --select-focus: #ffffff42;
+}
+
+.chrome[data-theme='light'] {
+  --select-shine: #00000010;
+  --select-selected: #0000000b;
+  --select-active: #00000019;
+  --select-hover: #00000009;
+  --select-focus: #00000032;
+}
+
+.select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding-inline: 9px;
+  text-align: start;
+}
+
+.select-value {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-caret {
+  flex: none;
+  inline-size: 6px;
+  block-size: 6px;
+  margin-inline: 1px 3px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.select-trigger[aria-expanded='true'] { background-color: var(--hover); }
+.select-trigger[aria-expanded='true'] .select-caret { transform: translateY(1px) rotate(225deg); }
+
+.select-trigger:focus-visible {
+  outline: 0;
+  background-color: var(--hover);
+  box-shadow: inset 0 0 11px var(--select-focus);
+}
+
+.select-listbox {
+  position: fixed;
+  inset: auto;
+  z-index: 1;
+  max-block-size: min(224px, var(--select-room, 224px));
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  border: 0;
+  border-radius: 8px;
+  background-color: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font: inherit;
+  pointer-events: auto;
+}
+
+.select-option {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--hit);
+  padding: 4px 8px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  user-select: none;
+}
+
+@media (hover: hover) {
+  .select-option:hover { background-color: var(--select-hover); }
+}
+
+.select-option[aria-selected='true'] {
+  background-color: var(--select-selected);
+  background-image: radial-gradient(ellipse at 50% 0%, var(--select-shine), transparent 90%);
+}
+
+.select-option[data-active] {
+  background-color: var(--select-active);
+  box-shadow: inset 0 0 10px var(--select-shine);
+}
+
+@media (forced-colors: active) {
+  .select-trigger:focus-visible, .select-option[data-active] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .select-listbox, .select-option[aria-selected='true']:not([data-active]) { outline: 1px solid CanvasText; outline-offset: -1px; }
+}

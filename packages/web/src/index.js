@@ -1,4 +1,5 @@
 import stylesheet from './style.css';
+import selectStylesheet from './select.css';
 import manrope from '../assets/Manrope-200-800.ttf';
 import plexMono from '../assets/IBMPlexMono-400.ttf';
 import { brandingOptions, buildLetters, buildMark, wordmarkMotion } from './branding.js';
@@ -117,7 +118,7 @@ export function createVine(options = {}) {
   if (id !== undefined) host.dataset.vine = id;
   applyTokens(win, host, options.tokens);
   const root = host.attachShadow({ mode: 'open' });
-  const style = element(doc, 'style', '', stylesheet);
+  const style = element(doc, 'style', '', stylesheet + '\n' + selectStylesheet);
   const chrome = element(doc, 'div', 'chrome');
   const panel = element(doc, 'section', 'window');
   const header = element(doc, 'header', 'header');
@@ -353,7 +354,7 @@ export function createVine(options = {}) {
     const { id: controlId } = options;
     requireId(controlId, 'Control id');
     if (controls.has(controlId)) throw new RangeError(`Duplicate control id "${controlId}"`);
-    const control = buildControl(doc, kind, options, domId(), listen, userChange, userClick);
+    const control = buildControl(doc, kind, options, domId(), listen, userChange, userClick, abort.signal);
     if (pendingValues.has(controlId)) {
       const savedValue = pendingValues.get(controlId);
       if (control.accepts?.(savedValue)) {
@@ -423,7 +424,16 @@ export function createVine(options = {}) {
     listen(tabButton, 'click', () => selectTab(tabId));
     if (selectedTab === null || wantedTab === tabId) select(tab);
     if (wantedTab === tabId) wantedTab = null;
-    return Object.freeze({ addGroup: options => addGroup(tab, options) });
+    return Object.freeze({
+      addGroup: options => addGroup(tab, options),
+      addContent(node) {
+        assertLive();
+        if (!(node instanceof win.HTMLElement) || node.ownerDocument !== doc) {
+          throw new TypeError('Tab content must be an HTML element from the panel document');
+        }
+        pane.append(node);
+      },
+    });
   }
 
   function restore(state) {

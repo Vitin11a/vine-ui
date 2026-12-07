@@ -119,7 +119,7 @@ local BASE_TOKENS: { [string]: Palette } = {
     },
 }
 local NAV_ICONS: { [string]: string } = {
-    settings = "≡", sliders = "≡", tool = "◇", info = "i", overview = "⊞", star = "☆", layers = "▱",
+    settings = "≡", sliders = "≡", tool = "◆", info = "i", overview = "⊞", star = "★", layers = "▰",
 }
 
 local function validId(id: string): boolean
@@ -181,15 +181,6 @@ local function round(parent: Instance, radius: number)
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, radius)
     corner.Parent = parent
-end
-
-local function stroke(parent: Instance, color: Color3): UIStroke
-    local outline = Instance.new("UIStroke")
-    outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    outline.Color = color
-    outline.Thickness = 1
-    outline.Parent = parent
-    return outline
 end
 
 local function label(parent: Instance, name: string, value: string, size: UDim2, position: UDim2, textSize: number, font: Enum.Font?): TextLabel
@@ -363,10 +354,10 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         end)
     end
 
-    local function showHover(object: GuiButton, idle: ThemeToken?, selectedState: (() -> boolean)?)
+    local function showHover(object: GuiButton, idle: ThemeToken?)
         local hover = false
         local function refresh(colors: Palette)
-            local token = if hover then "hover" elseif selectedState and selectedState() then "surface" else idle
+            local token = if hover then "hover" else idle
             object.BackgroundTransparency = if token then 0 else 1
             if token then
                 object.BackgroundColor3 = colors[token]
@@ -383,9 +374,6 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
             refresh(palette)
         end))
         paint(refresh)
-        return function()
-            refresh(palette)
-        end
     end
 
     local function releaseTextBox(ancestor: Instance)
@@ -411,10 +399,6 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
     panel.Visible = false
     round(panel, 12)
     paintFill(panel, "panel")
-    local panelStroke = stroke(panel, palette.line)
-    paint(function(colors)
-        panelStroke.Color = colors.line
-    end)
 
     local header = frame(panel, "Header", UDim2.new(1, 0, 0, HEADER_HEIGHT))
     local drag = frame(header, "DragArea", UDim2.new(1, -120, 1, 0))
@@ -543,9 +527,7 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
     local rail = frame(panel, "Sidebar", UDim2.new(0, 96, 1, -HEADER_HEIGHT), UDim2.fromOffset(0, HEADER_HEIGHT))
     rail.ClipsDescendants = true
     paintFill(rail, "rail")
-    local railLine = frame(rail, "Seam", UDim2.new(0, 1, 1, -8), UDim2.new(1, -1, 0, 0))
-    paintFill(railLine, "line")
-    local nav = scroller(rail, "Tabs", UDim2.new(1, -1, 1, 0), UDim2.fromOffset(0, 0))
+    local nav = scroller(rail, "Tabs", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0))
     nav.ScrollBarThickness = 0
     stack(nav, 2)
     padding(nav, 6, 4, 6)
@@ -567,11 +549,7 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
     local bubble = button(safe, "Reopen_" .. id, UDim2.fromOffset(BUBBLE_SIZE, BUBBLE_SIZE))
     bubble.Visible = false
     round(bubble, BUBBLE_SIZE / 2)
-    showHover(bubble, "panel")
-    local bubbleStroke = stroke(bubble, palette.line)
-    paint(function(colors)
-        bubbleStroke.Color = colors.line
-    end)
+    showHover(bubble, "surface")
     makeMark(bubble, 25)
 
     local desiredSize = Vector2.new(width, height)
@@ -642,7 +620,6 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         local folded = collapsed or autoFold
         usedRail = if folded then 48 elseif actualSize.X < 480 then 88 else 96
         rail.Size = UDim2.new(0, usedRail, 1, -HEADER_HEIGHT)
-        railLine.Visible = theme == "light"
         content.Position = UDim2.fromOffset(usedRail, HEADER_HEIGHT)
         content.Size = UDim2.new(1, -usedRail, 1, -HEADER_HEIGHT)
         sidebarGlyph.Text = if folded then "›" else "‹"
@@ -683,7 +660,6 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         palette = palettes[theme]
         for _, repaint in paints do repaint(palette) end
         themeGlyph.Text = if theme == "dark" then "◐" else "☼"
-        railLine.Visible = theme == "light"
     end
 
     local function setMinimized(nextMinimized: boolean)
@@ -812,9 +788,8 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         box.Active = true
         box.ZIndex = 2
         box.BackgroundTransparency = 0
-        box.BackgroundColor3 = palette.panel
+        box.BackgroundColor3 = palette.surface
         round(box, 8)
-        stroke(box, palette.line)
         local scrolling = scroller(box, "Options", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0))
         scrolling.ScrollBarImageColor3 = palette.line
         padding(scrolling, 4, 4, 4)
@@ -836,18 +811,18 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
             local isSelected = controls[controlId].value == choice.value
             local idleTransparency = if isSelected then 0 else 1
             option.BackgroundTransparency = idleTransparency
-            option.BackgroundColor3 = palette.surface
+            option.BackgroundColor3 = palette.hover
             colorLabel(contentLabel, if isSelected then "text" else "muted")
             if isSelected then selectedOption = option end
             table.insert(current.connections, option.MouseEnter:Connect(function()
                 if menu ~= current then return end
                 option.BackgroundTransparency = 0
-                option.BackgroundColor3 = palette.hover
+                option.BackgroundColor3 = palette.hover:Lerp(palette.accent, 0.05)
             end))
             table.insert(current.connections, option.MouseLeave:Connect(function()
                 if menu ~= current then return end
                 option.BackgroundTransparency = idleTransparency
-                option.BackgroundColor3 = palette.surface
+                option.BackgroundColor3 = palette.hover
             end))
             table.insert(current.connections, option.Activated:Connect(function()
                 if not alive or menu ~= current then return end
@@ -1106,10 +1081,8 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
             input.Parent = item
             round(input, 6)
             padding(input, 8, 0, 0)
-            local focusLine = stroke(input, palette.line)
             local function paintField(colors: Palette)
-                focusLine.Color = if input:IsFocused() then colors.accent else colors.line
-                input.BackgroundColor3 = colors.surface
+                input.BackgroundColor3 = if input:IsFocused() then colors.surface:Lerp(colors.accent, 0.19) else colors.surface
                 input.TextColor3 = colors.text
                 input.PlaceholderColor3 = colors.muted
             end
@@ -1189,21 +1162,39 @@ function VineUI.CreateWindow(options: WindowOptions?): Window
         target.LayoutOrder = tabCount
         round(target, 7)
         local active = false
-        local refreshHover = showHover(target, nil, function() return active end)
-        local iconLabel = label(target, "Icon", tabIcon, UDim2.fromOffset(17, 37), UDim2.fromOffset(5, 0), 14, FONT_BOLD)
+        local hovered = false
+        local iconSlot = frame(target, "IconSlot", UDim2.fromOffset(24, 37))
+        local shine = frame(iconSlot, "Shine", UDim2.fromOffset(24, 24), UDim2.fromScale(0.5, 0.5))
+        shine.AnchorPoint = Vector2.new(0.5, 0.5)
+        round(shine, 12)
+        local iconLabel = label(iconSlot, "Icon", tabIcon, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), 14, FONT_BOLD)
         iconLabel.TextXAlignment = Enum.TextXAlignment.Center
+        iconLabel.ZIndex = 2
         local nameLabel = label(target, "Label", tabLabel, UDim2.new(1, -27, 1, 0), UDim2.fromOffset(25, 0), 12)
+        local function paintTab(colors: Palette)
+            shine.BackgroundColor3 = colors.accent
+            shine.BackgroundTransparency = if active then 0.94 elseif hovered then 0.97 else 1
+            iconLabel.TextColor3 = if active or hovered then colors.accent else colors.muted
+            nameLabel.TextColor3 = if active or hovered then colors.text else colors.muted
+            nameLabel.Font = if active then FONT_BOLD else FONT
+        end
         local function highlight(pressed: boolean)
             active = pressed
-            local token: ThemeToken = if active then "text" else "muted"
-            colorLabel(iconLabel, token)
-            colorLabel(nameLabel, token)
-            nameLabel.Font = if active then FONT_BOLD else FONT
-            refreshHover()
+            paintTab(palette)
         end
-        paint(function() highlight(active) end)
+        keep(target.MouseEnter:Connect(function()
+            if not alive then return end
+            hovered = true
+            paintTab(palette)
+        end))
+        keep(target.MouseLeave:Connect(function()
+            if not alive then return end
+            hovered = false
+            paintTab(palette)
+        end))
+        paint(paintTab)
         local function tabLayout(folded: boolean)
-            iconLabel.Position = if folded then UDim2.new(0.5, -8, 0, 0) else UDim2.fromOffset(5, 0)
+            iconSlot.Position = if folded then UDim2.new(0.5, -12, 0, 0) else UDim2.fromOffset(1, 0)
             nameLabel.Visible = not folded
         end
         table.insert(responsiveIcons, tabLayout)

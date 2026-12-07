@@ -6,7 +6,7 @@ Vine UI code is covered by the [MIT license](LICENSE). The following notices app
 | --- | --- |
 | Manrope variable font | SIL Open Font License 1.1. [Copyright and license](packages/web/assets/manrope-OFL.txt) |
 | IBM Plex Mono Regular | SIL Open Font License 1.1. [Copyright and license](packages/web/assets/ibmplexmono-OFL.txt) |
-| Lucide-derived icon paths | Lucide ISC, with the Feather MIT notice for Feather-derived icons. [Copyrights and licenses](packages/web/assets/Lucide-LICENSE.txt) |
+| Phosphor icon paths | MIT. [Copyright and license](packages/web/assets/Phosphor-LICENSE.txt) |
 
 The original mark supplied by the project owner is project branding. Integrators can supply their own mark through the branding configuration.
 

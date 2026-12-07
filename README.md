@@ -4,6 +4,8 @@
 
 Vine UI is a toolkit for floating, tabbed control panels. Build the panel with JavaScript, host the same Web renderer in a C++ or Rust desktop app, or use the native Luau module in Roblox. Each renderer supports toggles, sliders, selects, text inputs, buttons, and labels.
 
+Version 0.1.1 uses compact filled Web icons, restrained neutral selection shine, and borderless fields. Select pickers stay themed instead of opening an operating-system blue menu.
+
 ![Vine UI dark theme](docs/assets/preview-dark.png)
 
 ## Quick start
@@ -48,7 +50,7 @@ For a plain browser page, save this HTML as `my-tools.html` in the repository ro
 </script>
 ```
 
-The classic-script bundle at `packages/web/dist/vine-ui.global.js` exports `VineUI.createVine`. Use it when your page loads regular `<script>` tags. The Web package is named `@vine-ui/core`. Build it from this repository and import a local copy in your project. Version 0.1.0 is distributed through GitHub.
+The classic-script bundle at `packages/web/dist/vine-ui.global.js` exports `VineUI.createVine`. Use it when your page loads regular `<script>` tags. The Web package is named `@vine-ui/core`. Build it from this repository and import a local copy in your project. Version 0.1.1 is distributed through GitHub.
 
 ## Platform guides
 
@@ -56,7 +58,7 @@ The classic-script bundle at `packages/web/dist/vine-ui.global.js` exports `Vine
 | --- | --- | --- |
 | Web browsers | [Web API and embedding](docs/web.md) | Build and automated Chromium tests |
 | C++ desktop | [C++ and Rust hosts](docs/native.md#c-desktop-host) | Native codec tests, Windows build, and WebView2 IPC round trip |
-| Rust desktop | [C++ and Rust hosts](docs/native.md#rust-desktop-host) | Native codec tests and Windows GNU build. GUI runtime unverified |
+| Rust desktop | [C++ and Rust hosts](docs/native.md#rust-desktop-host) | Native codec tests and Windows GNU/MSVC builds. GUI runtime unverified |
 | Roblox | [Luau module and Rojo](docs/luau.md) | Luau compile and type checks, Rojo build, and lifecycle checks with mock Roblox APIs. Roblox Studio runtime unverified |
 
 See the [wire contract](docs/contract.md) for WebView messages, [release notes](CHANGELOG.md) for changes, and [contributing](CONTRIBUTING.md) for development and validation. The code uses the [MIT license](LICENSE). Keep the [third-party notices](THIRD_PARTY_NOTICES.md) with distributed assets.

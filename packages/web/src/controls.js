@@ -1,5 +1,6 @@
 import { button, element, requireRecord, requireText } from './dom.js';
 import { isNumber, isScalar, isText } from './protocol.js';
+import { buildSelect } from './select.js';
 
 const textValue = value => value === null ? '' : String(value);
 
@@ -75,7 +76,7 @@ function valueRules(kind, options) {
   return { initial: entries[0].value, accepts: value => indexes.has(value), entries, indexes };
 }
 
-export function buildControl(doc, kind, options, domId, listen, commit, activate) {
+export function buildControl(doc, kind, options, domId, listen, commit, activate, signal) {
   const { id, label, description, onChange, onClick } = options;
   requireText(label, 'Control label');
   if (description !== undefined) requireText(description, 'Control description', true);
@@ -117,6 +118,7 @@ export function buildControl(doc, kind, options, domId, listen, commit, activate
   row.append(copy);
 
   let field;
+  let listbox;
   let paint;
   if (kind === 'toggle') {
     field = button(doc, 'switch');
@@ -148,16 +150,11 @@ export function buildControl(doc, kind, options, domId, listen, commit, activate
       output.textContent = String(value);
     };
   } else if (kind === 'select') {
-    field = element(doc, 'select', 'field');
-    for (const [index, entry] of rules.entries.entries()) {
-      const option = element(doc, 'option', '', entry.label);
-      option.value = String(index);
-      field.append(option);
-    }
-    listen(field, 'change', () => {
-      if (field.selectedIndex >= 0) commit(id, rules.entries[field.selectedIndex].value);
-    });
-    paint = value => { field.selectedIndex = rules.indexes.get(value); };
+    const select = buildSelect(doc, domId, caption, rules.entries, listen, signal,
+      index => commit(id, rules.entries[index].value));
+    field = select.field;
+    listbox = select.listbox;
+    paint = value => select.paint(rules.indexes.get(value));
   } else if (kind === 'input') {
     field = element(doc, 'input', 'field');
     field.type = 'text';
@@ -176,6 +173,7 @@ export function buildControl(doc, kind, options, domId, listen, commit, activate
   field.id = domId;
   if (help) field.setAttribute('aria-describedby', help.id);
   row.append(field);
+  if (listbox) row.append(listbox);
   paint(value);
   return { row, kind, accepts: rules.accepts, onChange, paint, value };
 }

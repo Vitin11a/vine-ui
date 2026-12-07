@@ -12,10 +12,10 @@
   --radius: var(--vine-radius, 12px);
   --hit: 36px;
   --row: 44px;
-  --switch-on: var(--vine-switch-on, #ededed);
-  --switch-off: var(--vine-switch-off, #424242);
-  --thumb: #ececec;
-  --thumb-active: #202020;
+  --switch-on: var(--vine-switch-on, #dedede);
+  --switch-off: var(--vine-switch-off, #626262);
+  --thumb: #ddd;
+  --thumb-active: #222;
   --paper: var(--vine-paper, #101010);
   --side: var(--vine-sidebar, #141414);
   --surface: var(--vine-surface, #1b1b1b);
@@ -24,6 +24,12 @@
   --muted: var(--vine-muted, #b5b5b5);
   --border: var(--vine-border, #393939);
   --accent: var(--vine-accent, #f0f0f0);
+  --focus-surface: #2b2b2b;
+  --focus-shadow: #a3a3a3;
+  --tab-glyph: var(--vine-muted, #dedede);
+  --tab-shine: #ffffff1a;
+  --tab-glyph-shadow: #ffffff4d;
+  --tab-text-shadow: #ffffff26;
   --shadow: 0 15px 38px -16px #000a, 0 1px 9px -4px #000b;
   color-scheme: dark;
   color: var(--ink);
@@ -34,7 +40,7 @@
 
 .chrome[data-theme='light'] {
   --switch-on: var(--vine-switch-on, #222);
-  --switch-off: var(--vine-switch-off, #777);
+  --switch-off: var(--vine-switch-off, #767676);
   --thumb: #fff;
   --thumb-active: #fff;
   --paper: var(--vine-paper, #fff);
@@ -45,6 +51,12 @@
   --muted: var(--vine-muted, #636363);
   --border: var(--vine-border, #dedede);
   --accent: var(--vine-accent, #171717);
+  --focus-surface: #e8e8e8;
+  --focus-shadow: #5e5e5e;
+  --tab-glyph: var(--vine-muted, #444);
+  --tab-shine: #0000000e;
+  --tab-glyph-shadow: #0000002b;
+  --tab-text-shadow: #00000021;
   --shadow: 0 14px 42px -16px #0003, 0 2px 9px -4px #0003;
   color-scheme: light;
 }
@@ -71,9 +83,10 @@ button {
   button:hover { background-color: var(--hover); }
 }
 
-:is(button, input, select, .tab-pane):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+:is(button:not([aria-haspopup]), input, .tab-pane):focus-visible {
+  outline: none;
+  background-color: var(--focus-surface);
+  box-shadow: inset 0 -3px 3px -2px var(--focus-shadow);
 }
 
 .insets {
@@ -179,11 +192,10 @@ button {
 }
 
 .tab {
-  position: relative;
   display: flex;
   align-items: center;
   flex: none;
-  gap: 7px;
+  gap: 8px;
   min-inline-size: 0;
   padding-inline: 8px;
   text-align: start;
@@ -191,17 +203,23 @@ button {
   color: var(--muted);
 }
 
-.tab svg, .icon-action svg { width: 16px; height: 16px; flex: none; }
+.tab svg { width: 18px; height: 18px; flex: none; color: var(--tab-glyph); }
+.icon-action svg { width: 16px; height: 16px; flex: none; }
 .tab-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.tab[aria-selected='true'] { color: var(--ink); }
-.tab[aria-selected='true']::before {
-  content: '';
-  position: absolute;
-  inset-block: 11px;
-  inset-inline-start: 1px;
-  border-inline-start: 2px solid var(--accent);
-  border-radius: 2px;
+.tab[aria-selected='true'] {
+  color: var(--ink);
+  background-image: radial-gradient(ellipse, var(--tab-shine), transparent 72%);
+  background-position: left center;
+  background-repeat: no-repeat;
+  background-size: 64px 28px;
+  text-shadow: 0 0 5px var(--tab-text-shadow);
+}
+
+.tab[aria-selected='true']:dir(rtl) { background-position: right center; }
+.tab[aria-selected='true'] svg { color: inherit; filter: drop-shadow(0 0 4px var(--tab-glyph-shadow)); }
+@media (hover: hover) {
+  .tab[aria-selected='true']:hover:not(:focus-visible) { background-color: transparent; }
 }
 
 .sidebar-actions { display: flex; justify-content: space-between; gap: 1px; padding: 4px; }
@@ -209,6 +227,7 @@ button {
 .fold svg { width: 12px; height: 12px; transform: rotate(180deg); }
 .window[data-collapsed='true'] .grip { justify-content: center; padding-inline: 0; }
 .window[data-collapsed='true'] .tab { justify-content: center; padding-inline: 0; }
+.window[data-collapsed='true'] .tab[aria-selected='true'] { background-position: center; background-size: 40px 28px; }
 .window[data-collapsed='true'] .wordmark, .window[data-collapsed='true'] .tab-text { display: none; }
 .window[data-collapsed='true'] .sidebar-actions { flex-direction: column; }
 .window[data-collapsed='true'] .fold svg { transform: none; }
@@ -265,25 +284,23 @@ button {
 
 .switch { display: inline-grid; place-items: center; min-width: 44px; }
 .switch-track {
-  width: 34px;
-  height: 20px;
+  width: 32px;
+  height: 18px;
   display: flex;
   align-items: center;
   padding: 3px;
   border-radius: 99px;
   background-color: var(--switch-off);
-  box-shadow: inset 0 1px 3px #0003;
 }
 
 .switch-track::before {
   content: '';
   display: block;
   flex: none;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 99px;
   background-color: var(--thumb);
-  box-shadow: 0 1px 2px #0004;
 }
 
 .switch[aria-checked='true'] .switch-track { background-color: var(--switch-on); }
@@ -301,7 +318,36 @@ button {
 }
 
 .field::placeholder { color: var(--muted); }
-.range { min-block-size: var(--hit); margin: 0; accent-color: var(--accent); cursor: pointer; }
+input.field { appearance: none; }
+.range {
+  min-block-size: var(--hit);
+  margin: 0;
+  border: 0;
+  border-radius: 6px;
+  background-color: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+@media not (forced-colors: active) {
+  .range { appearance: none; }
+  .range::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background-color: var(--switch-off); }
+  .range::-moz-range-track { height: 4px; border-radius: 99px; background-color: var(--switch-off); }
+  .range::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background-color: var(--accent);
+  }
+  .range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background-color: var(--accent);
+  }
+}
 .range-value, .label-value { font-variant-numeric: tabular-nums; }
 .range-value { font: 400 11px/1.4 var(--vine-mono, ui-monospace), monospace; color: var(--muted); }
 .row-button { grid-template-columns: minmax(0, 1fr); justify-items: start; }
@@ -368,8 +414,22 @@ button {
 @media (forced-colors: active) {
   .image-mark::after { display: none; }
   .image-mark svg { display: block; }
-  :is(.window, .bubble, .field, .action):not(:focus-visible) { outline: 1px solid CanvasText; }
-  .switch-track { border: 1px solid ButtonText; }
-  .switch-track::before { border: 1px solid ButtonText; }
+  :is(.window, .bubble, input.field, .action):not(:focus-visible) { outline: 1px solid CanvasText; }
+  :is(button:not([aria-haspopup]), input, .tab-pane):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .tab[aria-selected='true'] {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+  .tab[aria-selected='true']:focus-visible { outline-color: HighlightText; }
+  .tab[aria-selected='true']:hover:not(:focus-visible) { background-color: Highlight; }
+  .switch-track { forced-color-adjust: none; background-color: Canvas; box-shadow: inset 0 0 0 1px ButtonText; }
+  .switch-track::before { background-color: ButtonText; }
+  .switch[aria-checked='true'] .switch-track { background-color: Highlight; box-shadow: none; }
+  .switch[aria-checked='true'] .switch-track::before { background-color: HighlightText; }
+  .range { accent-color: auto; }
   .resize::after { background: ButtonText; }
 }

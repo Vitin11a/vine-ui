@@ -4,6 +4,8 @@
 
 O Vine UI é um kit para montar painéis flutuantes com abas e controles. O navegador e os exemplos desktop em C++ e Rust usam o mesmo renderizador Web. No Roblox, o módulo Luau cria os controles com os componentes nativos do jogo.
 
+A versão 0.1.1 traz ícones Web preenchidos, seleção com brilho neutro discreto e campos sem contornos rígidos. Os seletores usam uma lista no tema do painel, sem abrir o menu azul do sistema.
+
 ![Vine UI em tema escuro](docs/assets/preview-dark.png)
 
 ## Rode a demonstração

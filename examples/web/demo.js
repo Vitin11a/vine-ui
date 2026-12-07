@@ -20,7 +20,7 @@ function nativeTransport(win) {
 export function mountDemo(target, transport = nativeTransport(target.ownerDocument.defaultView)) {
   const win = target.ownerDocument.defaultView;
   const ui = createVine({ target, id: 'vine-demo', title: 'Workspace', width: 540, height: 380 });
-  const tools = ui.addTab({ id: 'tools', label: 'Tools', icon: 'sliders' });
+  const tools = ui.addTab({ id: 'tools', label: 'Tools', icon: 'settings' });
   const controls = tools.addGroup({ id: 'controls', label: 'Preferences' });
   controls.addToggle({ id: 'enabled', label: 'Live updates', description: 'Refresh the workspace as values change' });
   controls.addSlider({ id: 'speed', label: 'Refresh speed', min: 0, max: 10, value: 5 });

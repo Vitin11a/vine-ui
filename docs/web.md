@@ -4,7 +4,7 @@
 
 Build with `npm install` and `npm run build` at the repository root. The ESM entry at `packages/web/dist/index.js` includes the renderer's styles and assets, with TypeScript declarations at `packages/web/dist/index.d.ts`. In a classic-script page, load `packages/web/dist/vine-ui.global.js` and use `VineUI.createVine`.
 
-To use the package in a bundler project, run `npm pack --workspace @vine-ui/core` from the built checkout. Install the resulting `vine-ui-core-0.1.0.tgz` from your application with `npm install <path-to-tarball>` and import the API from `@vine-ui/core`. The package is distributed through GitHub.
+To use the package in a bundler project, run `npm pack --workspace @vine-ui/core` from the built checkout. Install the resulting `vine-ui-core-0.1.1.tgz` from your application with `npm install <path-to-tarball>` and import the API from `@vine-ui/core`. The package is distributed through GitHub.
 
 ## Mounting and cleanup
 
@@ -57,9 +57,13 @@ The default Vine branding uses the original supplied mark. Passing a custom name
 
 The panel can be dragged, resized, collapsed to a compact sidebar, or minimized to a reopen button. The wordmark animation can be interrupted by a later window action or cleanup. Reduced motion removes wordmark and switch-knob motion. Theme colors update immediately, including during a theme switch.
 
+The default style uses filled Phosphor icons and a localized neutral shine for the active tab, without a sidebar stroke or boxed selected row. Fields use neutral surfaces and soft keyboard-focus shading; forced-colors mode keeps explicit outlines for visibility. Select menus use a themed combobox/listbox rather than an operating-system picker. Arrow keys move through options, Enter or Space confirms, Escape cancels, and Tab confirms before advancing focus. A native top-layer popover avoids clipping where supported; a bounded fixed layer provides the same themed menu in older WebViews.
+
 ## Tabs, groups, and controls
 
 `ui.addTab({ id, label, icon? })` returns a tab. Its optional icon names are `grid`, `activity`, `sliders`, `settings`, `info`, and `folder`. The package exports the list as `tabIcons`. `tab.addGroup({ id, label })` returns a group. Group methods register controls and return `undefined`.
+
+`tab.addContent(node)` mounts an existing HTML element from the panel document inside its tab. The tab hides and shows it with its groups. Put custom styles inside the panel's shadow root to style the content. The application handles its own events and state.
 
 All IDs match `[A-Za-z0-9_.:-]{1,128}`. Tab IDs are unique per window, group IDs per tab, and control IDs across the whole window. Labels, descriptions, and values render as text. Every control accepts `id`, `label`, and an optional `description`.
 

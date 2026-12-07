@@ -86,7 +86,10 @@ export interface VineGroup {
   addLabel(options: ValueOptions<JsonScalar>): void;
 }
 
-export interface VineTab { addGroup(options: { id: string; label: string }): VineGroup }
+export interface VineTab {
+  addGroup(options: { id: string; label: string }): VineGroup;
+  addContent(node: HTMLElement): void;
+}
 
 export interface VineSnapshot {
   version: 1;

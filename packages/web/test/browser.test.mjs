@@ -28,7 +28,40 @@ async function openVine(t, options) {
   return page;
 }
 
-test('controls, native updates, and snapshots work in isolated roots', async t => {
+async function addSelectFixture(page, { edge = false, fallback = false } = {}) {
+  await page.evaluate(({ edge, fallback }) => {
+    if (fallback) Object.defineProperty(HTMLElement.prototype, 'showPopover', { value: undefined });
+    const choices = [
+      { value: null, label: 'Alpha' }, { value: false, label: 'Alpine' }, { value: 1, label: 'Beta' },
+      ...Array.from({ length: 12 }, (_, index) => ({ value: index + 2, label: `Item ${index + 1}` })),
+      { value: '1', label: '<b>Zeta</b>' },
+    ];
+    window.changes = [];
+    window.sent = [];
+    const ui = window.pickerUI = VineUI.createVine({
+      title: 'Picker', x: 20, y: edge ? 215 : 20, width: 330, height: 235, reducedMotion: true,
+    });
+    const group = ui.addTab({ id: 't', label: 'Tools' }).addGroup({ id: 'g', label: 'Settings' });
+    if (edge) {
+      group.addToggle({ id: 'one', label: 'One' });
+      group.addToggle({ id: 'two', label: 'Two' });
+    }
+    group.addSelect({ id: 'mode', label: 'Mode', description: 'Choose a mode', options: choices,
+      onChange: value => changes.push(value) });
+    group.addInput({ id: 'next', label: 'Next' });
+    VineUI.connectHost(ui, {
+      send: json => sent.push(JSON.parse(json)),
+      subscribe(receive) { window.receiveSelect = receive; return () => {}; },
+    });
+    if (!edge) {
+      const other = window.otherPickerUI = VineUI.createVine({ title: 'Other picker', x: 415, y: 20 });
+      other.addTab({ id: 't', label: 'Tools' }).addGroup({ id: 'g', label: 'Settings' })
+        .addSelect({ id: 'mode', label: 'Mode', options: choices });
+    }
+  }, { edge, fallback });
+}
+
+test('controls, host updates, and snapshots work in isolated roots', async t => {
   const page = await openVine(t, { reducedMotion: 'reduce' });
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -70,7 +103,8 @@ test('controls, native updates, and snapshots work in isolated roots', async t =
   assert.equal(await first.getByRole('switch').getAttribute('aria-checked'), 'true');
   assert.equal(await second.getByRole('switch').getAttribute('aria-checked'), 'false');
   await first.getByRole('slider', { name: 'Speed' }).press('ArrowRight');
-  await first.getByRole('combobox', { name: 'Mode' }).selectOption({ label: 'String' });
+  await first.getByRole('combobox', { name: 'Mode' }).click();
+  await first.getByRole('option', { name: 'String' }).click();
   await first.getByRole('textbox', { name: 'Name' }).fill('<b>User</b>');
   await first.getByRole('button', { name: 'Apply' }).click();
   assert.equal(await first.locator('[data-control="__proto__"] output').textContent(), '<img src=x onerror=alert(1)>');
@@ -159,6 +193,185 @@ test('controls, native updates, and snapshots work in isolated roots', async t =
   assert.equal(destroyed.result.ok, false);
   assert.equal(await first.count(), 0);
   assert.equal(await second.count(), 1);
+});
+
+test('select keyboard navigation and cancellation preserve committed state', async t => {
+  const page = await openVine(t);
+  await addSelectFixture(page);
+  const panel = page.getByRole('region', { name: 'Picker', exact: true });
+  const field = panel.getByRole('combobox', { name: 'Mode' });
+  const other = page.getByRole('region', { name: 'Other picker' }).getByRole('combobox', { name: 'Mode' });
+  const list = panel.getByRole('listbox', { name: 'Mode' });
+  assert.notEqual(await field.getAttribute('aria-controls'), await other.getAttribute('aria-controls'));
+  assert.equal(await field.getAttribute('aria-haspopup'), 'listbox');
+  assert.equal(await panel.locator('select').count(), 0);
+
+  await field.press('Space');
+  assert.equal(await field.getAttribute('aria-expanded'), 'true');
+  assert.equal(await field.evaluate(node => getComputedStyle(node).outlineStyle), 'none');
+  assert.equal(await list.getByRole('option', { selected: true }).textContent(), 'Alpha');
+  await list.click({ position: { x: 2, y: 2 } });
+  assert.equal(await field.getAttribute('aria-expanded'), 'true');
+  await field.press('End');
+  const last = list.getByRole('option', { name: '<b>Zeta</b>', exact: true });
+  assert.equal(await field.getAttribute('aria-activedescendant'), await last.getAttribute('id'));
+  assert.equal(await last.locator('b').count(), 0);
+  assert.ok(await list.evaluate(node => node.scrollTop) > 0);
+  assert.equal(await field.textContent(), 'Alpha');
+  await field.press('Escape');
+  assert.equal(await field.getAttribute('aria-expanded'), 'false');
+  assert.equal(await field.getAttribute('aria-activedescendant'), null);
+  assert.equal(await field.evaluate(node => node.getRootNode().activeElement === node), true);
+
+  await field.press('ArrowDown');
+  await field.press('End');
+  await field.press('Home');
+  await field.press('ArrowDown');
+  assert.equal(await field.getAttribute('aria-activedescendant'), await list.getByRole('option', { name: 'Alpine' }).getAttribute('id'));
+  await field.press('ArrowUp');
+  assert.equal(await field.getAttribute('aria-activedescendant'), await list.getByRole('option', { name: 'Alpha' }).getAttribute('id'));
+  await field.press('b');
+  await field.press('e');
+  assert.equal(await field.getAttribute('aria-activedescendant'), await list.getByRole('option', { name: 'Beta' }).getAttribute('id'));
+  await page.mouse.click(960, 640);
+  assert.equal(await field.getAttribute('aria-expanded'), 'false');
+  assert.deepEqual(await page.evaluate(() => changes), []);
+  assert.equal(await field.textContent(), 'Alpha');
+
+  await field.press('Enter');
+  await field.press('ArrowDown');
+  await field.press('Tab');
+  assert.equal(await field.textContent(), 'Alpine');
+  assert.equal(await field.getAttribute('aria-expanded'), 'false');
+  assert.equal(await panel.getByRole('textbox', { name: 'Next' }).evaluate(node => node.getRootNode().activeElement === node), true);
+  assert.deepEqual(await page.evaluate(() => changes), [false]);
+
+  await field.click();
+  assert.deepEqual(await page.evaluate(() => receiveSelect('{"v":1,"type":"set","id":"mode","value":"1"}')), { ok: true });
+  assert.equal(await field.textContent(), '<b>Zeta</b>');
+  assert.equal(await list.getByRole('option', { selected: true }).textContent(), '<b>Zeta</b>');
+  assert.equal(await field.getAttribute('aria-activedescendant'), await last.getAttribute('id'));
+  assert.deepEqual(await page.evaluate(() => [changes, sent.map(event => event.value)]), [[false], [false]]);
+  await field.press('Home');
+  await field.press('Space');
+  assert.equal(await field.textContent(), 'Alpha');
+  assert.deepEqual(await page.evaluate(() => changes), [false, null]);
+
+  await field.click();
+  await page.evaluate(() => pickerUI.destroy());
+  assert.equal(await page.getByRole('listbox').count(), 0);
+  await other.press('Enter');
+  assert.equal(await other.getAttribute('aria-expanded'), 'true');
+});
+
+test('select picker flips and remains usable with touch and a fallback viewport', async t => {
+  const page = await openVine(t, { viewport: { width: 420, height: 470 }, hasTouch: true });
+  await addSelectFixture(page, { edge: true, fallback: true });
+  const panel = page.getByRole('region', { name: 'Picker' });
+  const field = panel.getByRole('combobox', { name: 'Mode' });
+  const list = page.getByRole('listbox', { name: 'Mode' });
+  await field.tap();
+  const popup = await list.boundingBox();
+  const trigger = await field.boundingBox();
+  const window = await panel.boundingBox();
+  assert.ok(popup.y + popup.height <= trigger.y);
+  assert.ok(popup.y < window.y);
+  assert.ok(popup.x >= 0 && popup.x + popup.width <= 420);
+  assert.equal(await list.getAttribute('popover'), null);
+
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.2 });
+  await page.waitForFunction(() => {
+    const node = document.querySelector('.vine-host').shadowRoot.querySelector('.select-listbox');
+    const rect = node.getBoundingClientRect();
+    const { offsetLeft, offsetTop, width, height } = visualViewport;
+    return rect.width > 0 && rect.left >= offsetLeft && rect.right <= offsetLeft + width &&
+      rect.top >= offsetTop && rect.bottom <= offsetTop + height;
+  });
+  await list.getByRole('option', { name: 'Beta' }).tap();
+  assert.equal(await field.textContent(), 'Beta');
+  assert.equal(await field.getAttribute('aria-expanded'), 'false');
+  assert.equal(await field.evaluate(node => node.getRootNode().activeElement === node), true);
+});
+
+test('select handles mouse and touch inside nested closed shadow roots', async t => {
+  for (const fallback of [false, true]) {
+    await t.test(fallback ? 'fixed fallback' : 'top-layer popover', async t => {
+      const page = await openVine(t, { hasTouch: true });
+      await page.evaluate(fallback => {
+        if (fallback) Object.defineProperty(HTMLElement.prototype, 'showPopover', { value: undefined });
+        const outer = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'closed' });
+        const target = outer.appendChild(document.createElement('div')).attachShadow({ mode: 'closed' });
+        const sameHost = target.appendChild(document.createElement('div'));
+        sameHost.style.cssText = 'position:fixed;left:575px;top:180px;width:50px;height:50px';
+        sameHost.addEventListener('mousedown', event => event.preventDefault());
+        const ui = VineUI.createVine({ target, title: 'Picker', x: 20, y: 20, reducedMotion: true });
+        ui.addTab({ id: 't', label: 'Tools' }).addGroup({ id: 'g', label: 'Settings' })
+          .addSelect({ id: 'mode', label: 'Mode', options: [
+            { value: 1, label: 'One' }, { value: 2, label: 'Two' },
+          ] });
+        window.closedPicker = { ui, root: target.querySelector('.vine-host').shadowRoot, sameHost };
+      }, fallback);
+      const press = async (selector, touch = false) => {
+        const { x, y } = await page.evaluate(selector => {
+          const node = selector ? closedPicker.root.querySelector(selector) : closedPicker.sameHost;
+          const rect = node.getBoundingClientRect();
+          return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+        }, selector);
+        if (touch) await page.touchscreen.tap(x, y);
+        else await page.mouse.click(x, y);
+      };
+      const trigger = '[role=combobox]';
+      const isExpanded = () => page.evaluate(() => closedPicker.root.querySelector('[role=combobox]').getAttribute('aria-expanded'));
+      const value = () => page.evaluate(() => closedPicker.ui.getValue('mode'));
+      await press(trigger);
+      assert.equal(await isExpanded(), 'true');
+      await press('[role=option][data-index="1"]');
+      assert.equal(await value(), 2);
+      await press(trigger, true);
+      await press('[role=option][data-index="0"]', true);
+      assert.equal(await value(), 1);
+
+      await press(trigger);
+      await press(null);
+      await page.waitForFunction(() => closedPicker.root.querySelector('[role=combobox]').getAttribute('aria-expanded') === 'false');
+      assert.equal(await value(), 1);
+      await press(trigger);
+      await page.mouse.click(890, 640);
+      assert.equal(await isExpanded(), 'false');
+      assert.equal(await value(), 1);
+    });
+  }
+});
+
+test('custom tab content retains its identity and follows tab visibility and cleanup', async t => {
+  const page = await openVine(t);
+  await page.evaluate(() => {
+    window.ui = VineUI.createVine({ title: 'Custom content' });
+    window.tab = ui.addTab({ id: 'editor', label: 'Editor' });
+    ui.addTab({ id: 'settings', label: 'Settings' });
+    window.input = document.createElement('textarea');
+    input.setAttribute('aria-label', 'Source');
+    tab.addContent(input);
+  });
+
+  const source = page.getByRole('textbox', { name: 'Source' });
+  await source.fill('Saved in the same element');
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  assert.equal(await source.count(), 0);
+  await page.getByRole('tab', { name: 'Editor' }).click();
+  assert.equal(await source.inputValue(), 'Saved in the same element');
+  assert.equal(await source.evaluate(node => node === window.input), true);
+  assert.deepEqual(await page.evaluate(() => {
+    const rejected = [];
+    const foreign = document.implementation.createHTMLDocument().createElement('div');
+    for (const node of ['<p>text</p>', document.createTextNode('text'), foreign]) {
+      try { tab.addContent(node); } catch (error) { rejected.push(error.name); }
+    }
+    ui.destroy();
+    try { tab.addContent(input); } catch (error) { rejected.push(error.name); }
+    return { rejected, connected: input.isConnected };
+  }), { rejected: ['TypeError', 'TypeError', 'TypeError', 'Error'], connected: false });
 });
 
 test('panel, resize handle, and bubble stay usable through drags, focus and viewport changes', async t => {
@@ -298,7 +511,16 @@ test('changing palettes immediately gives sidebar text and mark good contrast wi
     assert.deepEqual(palette.widths, ['0px', '0px', '0px']);
   }
   const input = page.getByRole('textbox', { name: 'Name' });
+  const background = await input.evaluate(node => getComputedStyle(node).backgroundColor);
   await input.focus();
+  const focus = await input.evaluate(node => {
+    const { backgroundColor, boxShadow, outlineStyle } = getComputedStyle(node);
+    return { backgroundColor, boxShadow, outlineStyle };
+  });
+  assert.notEqual(focus.backgroundColor, background);
+  assert.notEqual(focus.boxShadow, 'none');
+  assert.equal(focus.outlineStyle, 'none');
+  await page.emulateMedia({ forcedColors: 'active' });
   assert.equal(await input.evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
 });
 
