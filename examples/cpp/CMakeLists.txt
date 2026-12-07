@@ -1,0 +1,43 @@
+cmake_minimum_required(VERSION 3.16)
+project(VineUICppDemo LANGUAGES C CXX)
+
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+
+set(offline_html "${CMAKE_CURRENT_SOURCE_DIR}/../offline/index.html")
+if(NOT EXISTS "${offline_html}")
+    message(FATAL_ERROR "Build the offline demo from the repository root before configuring.")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${offline_html}")
+file(READ "${offline_html}" offline_html_hex HEX)
+string(REGEX REPLACE "(................................)" "\\1\n" offline_html_hex "${offline_html_hex}")
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," offline_html_hex "${offline_html_hex}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/offline_bytes.inc" "${offline_html_hex}\n0x00\n")
+
+include(FetchContent)
+set(WEBVIEW_BUILD_SHARED_LIBRARY OFF)
+set(WEBVIEW_BUILD_STATIC_LIBRARY OFF)
+set(WEBVIEW_BUILD_EXAMPLES OFF)
+set(WEBVIEW_BUILD_TESTS OFF)
+set(WEBVIEW_BUILD_DOCS OFF)
+set(WEBVIEW_BUILD_AMALGAMATION OFF)
+set(WEBVIEW_INSTALL_TARGETS OFF)
+if(MINGW)
+    set(WEBVIEW_USE_COMPAT_MINGW ON)
+endif()
+FetchContent_Declare(webview
+    URL https://codeload.github.com/webview/webview/tar.gz/3ab4b5d722438fc8a13e6ca830c5e2372d19a01d
+    URL_HASH SHA256=3668dca249ce182803fe886c9c9e8e27d2c278a52a647198b947ed9d415019d5
+)
+FetchContent_MakeAvailable(webview)
+add_subdirectory("../../adapters/cpp" "${CMAKE_CURRENT_BINARY_DIR}/vine-ui")
+
+add_executable(vine_ui_cpp_demo main.cpp)
+target_include_directories(vine_ui_cpp_demo PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(vine_ui_cpp_demo PRIVATE VineUI::bridge webview::core)
+if(MSVC)
+    target_compile_options(vine_ui_cpp_demo PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(vine_ui_cpp_demo PRIVATE -Wall -Wextra -Wpedantic)
+endif()

@@ -1,0 +1,15 @@
+node_modules/
+packages/web/dist/
+examples/offline/
+examples/web/dist/
+site/
+target/
+build/
+release/
+test-results/
+playwright-report/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store

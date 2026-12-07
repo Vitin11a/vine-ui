@@ -1,0 +1,365 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const bundle = fileURLToPath(new URL('../dist/vine-ui.global.js', import.meta.url));
+const offlineDemo = new URL('../../../examples/offline/index.html', import.meta.url).href;
+let browser;
+
+before(async () => {
+  browser = await chromium.launch({ executablePath: process.env.VINE_CHROME_EXECUTABLE || undefined });
+});
+after(async () => { await browser?.close(); });
+
+async function openPage(t, options = {}) {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 740 }, ...options });
+  t.after(() => page.close());
+  return page;
+}
+
+async function openVine(t, options) {
+  const page = await openPage(t, options);
+  await page.route('https://vine.test/', route => route.fulfill({
+    contentType: 'text/html', body: '<!doctype html><title>Vine browser tests</title><main></main>',
+  }));
+  await page.goto('https://vine.test/');
+  await page.addScriptTag({ path: bundle });
+  return page;
+}
+
+test('controls, native updates, and snapshots work in isolated roots', async t => {
+  const page = await openVine(t, { reducedMotion: 'reduce' });
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.evaluate(() => {
+    const { createVine, connectHost } = VineUI;
+    window.events = [];
+    window.callbacks = [];
+    window.sent = [];
+    window.unsubscribed = 0;
+    const ui = window.ui = createVine({
+      id: 'one', title: 'First', x: 20, y: 20, width: 430, height: 600,
+      tokens: { paper: '#221122', accent: '#88ff88' },
+    });
+    const group = ui.addTab({ id: 'tools', label: 'Tools', icon: 'settings' }).addGroup({ id: 'group', label: 'Controls' });
+    group.addToggle({ id: 'enabled', label: 'Enabled', description: 'Turn on', onChange: value => callbacks.push(value) });
+    group.addSlider({ id: 'speed', label: 'Speed', min: 0, max: 2, step: .25, value: 1 });
+    group.addSelect({ id: 'mode', label: 'Mode', options: [
+      { value: 1, label: 'Numeric' }, { value: '1', label: 'String' }, { value: null, label: 'None' },
+    ] });
+    group.addInput({ id: 'name', label: 'Name' });
+    group.addLabel({ id: '__proto__', label: 'Status', value: '<img src=x onerror=alert(1)>' });
+    group.addButton({ id: 'apply', label: 'Apply', onClick: event => callbacks.push(event.id) });
+    ui.addTab({ id: 'secondary', label: 'Secondary' }).addGroup({ id: 'group', label: 'Other controls' });
+    const other = window.other = createVine({ id: 'two', title: 'Second', x: 510, y: 25, width: 400, height: 400 });
+    other.addTab({ id: 'tools', label: 'Tools' }).addGroup({ id: 'group', label: 'Controls' })
+      .addToggle({ id: 'enabled', label: 'Enabled' });
+
+    window.off = ui.on('change', event => events.push(event));
+    ui.on('click', event => events.push(event));
+    window.connection = connectHost(ui, {
+      send: json => sent.push(JSON.parse(json)),
+      subscribe(receive) { window.receive = receive; return () => unsubscribed++; },
+    });
+  });
+
+  const first = page.getByRole('region', { name: 'First' });
+  const second = page.getByRole('region', { name: 'Second' });
+  await first.getByRole('switch', { name: 'Enabled' }).click();
+  assert.equal(await first.getByRole('switch').getAttribute('aria-checked'), 'true');
+  assert.equal(await second.getByRole('switch').getAttribute('aria-checked'), 'false');
+  await first.getByRole('slider', { name: 'Speed' }).press('ArrowRight');
+  await first.getByRole('combobox', { name: 'Mode' }).selectOption({ label: 'String' });
+  await first.getByRole('textbox', { name: 'Name' }).fill('<b>User</b>');
+  await first.getByRole('button', { name: 'Apply' }).click();
+  assert.equal(await first.locator('[data-control="__proto__"] output').textContent(), '<img src=x onerror=alert(1)>');
+  assert.equal(await first.locator('b, img').count(), 0);
+  assert.equal(await first.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(34, 17, 34)');
+  assert.equal(await page.evaluate(() => document.querySelector('[data-vine=one]').querySelector('button')), null);
+  assert.equal(await page.evaluate(() => {
+    const ids = [...document.querySelectorAll('.vine-host')].flatMap(host => [...host.shadowRoot.querySelectorAll('[id]')].map(node => node.id));
+    return ids.length === new Set(ids).size;
+  }), true);
+
+  const data = await page.evaluate(() => {
+    const initial = ui.snapshot();
+    const failures = [];
+    for (const action of [
+      () => ui.addTab({ id: 'tools', label: 'Duplicate' }),
+      () => ui.addTab({ id: 'invalid id', label: 'Invalid' }),
+      () => ui.setValue('enabled', 'true'),
+      () => ui.setValue('speed', 1.3),
+      () => ui.setValue('mode', false),
+      () => ui.setValue('name', 'a\nb'),
+      () => ui.getValue('apply'),
+      () => ui.restore({ ...initial, theme: 'light', values: { enabled: false, speed: 1.3 } }),
+    ]) {
+      try { action(); } catch (error) { failures.push(error.message); }
+    }
+    const afterInvalidRestore = ui.snapshot();
+    const set = receive('{"v":1,"type":"set","id":"mode","value":null}');
+    const theme = receive('{"v":1,"type":"theme","value":"light"}');
+    const unknown = receive('{"v":1,"type":"set","id":"missing","value":false}');
+    const direction = receive('{"v":1,"type":"click","id":"apply"}');
+    const beforeRestore = ui.snapshot();
+    ui.restore(initial);
+    ui.setValue('enabled', false, { emit: true });
+    const sentBeforeOff = sent.length;
+    off();
+    ui.setValue('enabled', true, { emit: true });
+    return {
+      initial, failures, afterInvalidRestore, set, theme, unknown, direction, beforeRestore,
+      sent, events, callbacks, sentBeforeOff, otherEnabled: other.getValue('enabled'),
+      hasOwnProto: Object.hasOwn(initial.values, '__proto__'),
+    };
+  });
+  assert.equal(data.failures.length, 8);
+  assert.deepEqual(data.afterInvalidRestore, data.initial);
+  assert.equal(data.initial.values.enabled, true);
+  assert.equal(data.initial.values.speed, 1.25);
+  assert.equal(data.initial.values.mode, '1');
+  assert.equal(data.initial.values.name, '<b>User</b>');
+  assert.equal(data.hasOwnProto, true);
+  assert.deepEqual(data.set, { ok: true });
+  assert.deepEqual(data.theme, { ok: true });
+  assert.equal(data.unknown.ok, false);
+  assert.equal(data.direction.ok, false);
+  assert.equal(data.beforeRestore.theme, 'light');
+  assert.equal(data.beforeRestore.values.mode, null);
+  assert.equal(data.otherEnabled, false);
+  assert.deepEqual(data.callbacks, [true, 'apply', false, true]);
+  assert.deepEqual(data.sent.slice(0, data.sentBeforeOff), data.events.map(event => ({ v: 1, ...event })));
+  assert.equal(data.sent.length, 7);
+  assert.deepEqual(pageErrors, []);
+
+  await first.getByRole('tab', { name: 'Tools' }).focus();
+  await page.keyboard.press('ArrowDown');
+  const secondaryTab = first.getByRole('tab', { name: 'Secondary' });
+  const secondaryPane = first.getByRole('tabpanel', { name: 'Secondary' });
+  assert.equal(await secondaryTab.getAttribute('aria-selected'), 'true');
+  assert.equal(await secondaryTab.getAttribute('aria-controls'), await secondaryPane.getAttribute('id'));
+  assert.equal(await secondaryPane.getAttribute('aria-labelledby'), await secondaryTab.getAttribute('id'));
+  assert.equal(await first.getByRole('switch').count(), 0);
+  await page.keyboard.press('Home');
+  assert.equal(await first.getByRole('tab', { name: 'Tools' }).getAttribute('aria-selected'), 'true');
+
+  const destroyed = await page.evaluate(() => {
+    const retained = document.querySelector('[data-vine=one]').shadowRoot.querySelector('[role=switch]');
+    ui.destroy();
+    ui.destroy();
+    retained.click();
+    let inert = false;
+    try { ui.setValue('enabled', true, { emit: true }); } catch { inert = true; }
+    return { cleanup: unsubscribed, sent: sent.length, inert, result: connection.receive('{}') };
+  });
+  assert.equal(destroyed.cleanup, 1);
+  assert.equal(destroyed.sent, 7);
+  assert.equal(destroyed.inert, true);
+  assert.equal(destroyed.result.ok, false);
+  assert.equal(await first.count(), 0);
+  assert.equal(await second.count(), 1);
+});
+
+test('panel, resize handle, and bubble stay usable through drags, focus and viewport changes', async t => {
+  const page = await openVine(t, { reducedMotion: 'reduce' });
+  await page.evaluate(() => {
+    window.ui = VineUI.createVine({ id: 'move', width: 400, height: 350, x: 100, y: 120 });
+    ui.addTab({ id: 'tools', label: 'Tools' }).addGroup({ id: 'group', label: 'Controls' });
+  });
+  const panel = page.getByRole('region', { name: 'Vine', exact: true });
+  const grip = page.getByRole('button', { name: /^Move Vine/ });
+  await grip.press('ArrowRight');
+  assert.equal(Math.round((await panel.boundingBox()).x), 112);
+  const handle = page.getByRole('button', { name: /^Resize panel/ });
+  await handle.press('Shift+ArrowRight');
+  assert.equal(Math.round((await panel.boundingBox()).width), 432);
+
+  const grab = await grip.boundingBox();
+  await page.mouse.move(grab.x + 12, grab.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + 91, grab.y + 42, { steps: 4 });
+  await page.mouse.up();
+  assert.equal(Math.round((await panel.boundingBox()).x), 191);
+
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Expand sidebar' }).getAttribute('aria-expanded'), 'false');
+  await page.getByRole('button', { name: 'Minimize panel' }).click();
+  const bubble = page.getByRole('button', { name: 'Open Vine panel' });
+  assert.equal(await bubble.evaluate(node => node.getRootNode().activeElement === node), true);
+  assert.equal(await panel.count(), 0);
+  const dock = await bubble.boundingBox();
+  await page.mouse.move(dock.x + 15, dock.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(dock.x + 130, dock.y + 30, { steps: 4 });
+  await page.mouse.up();
+  assert.equal(await bubble.count(), 1);
+  assert.ok((await bubble.boundingBox()).x > dock.x + 80);
+
+  await page.setViewportSize({ width: 240, height: 215 });
+  await page.waitForFunction(() => {
+    const node = document.querySelector('[data-vine=move]').shadowRoot.querySelector('.bubble');
+    const { right, bottom } = node.getBoundingClientRect();
+    return right <= 240 && bottom <= 215;
+  });
+  const fitted = await bubble.boundingBox();
+  assert.ok(fitted.x >= 0 && fitted.x + fitted.width <= 240);
+  assert.ok(fitted.y >= 0 && fitted.y + fitted.height <= 215);
+  await bubble.press('Enter');
+  assert.equal(await grip.evaluate(node => node.getRootNode().activeElement === node), true);
+  const bounds = await panel.boundingBox();
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 240);
+  assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 215);
+});
+
+test('wordmark animation cancels on reversal and on system motion changes', async t => {
+  const page = await openVine(t, { reducedMotion: 'no-preference' });
+  await page.evaluate(() => { window.ui = VineUI.createVine({ id: 'motion' }); });
+  const activeAnimations = () => page.evaluate(() => {
+    const root = document.querySelector('[data-vine=motion]').shadowRoot;
+    return [...root.querySelectorAll('.letter')].reduce((count, node) => count + node.getAnimations().length, 0);
+  });
+
+  await page.evaluate(() => ui.setMinimized(true));
+  assert.ok(await activeAnimations() > 0);
+  await page.evaluate(() => ui.setMinimized(false));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForFunction(() => document.querySelector('[data-vine=motion]').shadowRoot.querySelector('.chrome').dataset.motion === 'reduced');
+  assert.equal(await activeAnimations(), 0);
+  assert.equal(await page.getByRole('region', { name: 'Vine', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('button', { name: 'Open Vine panel' }).count(), 0);
+
+  await page.evaluate(() => {
+    ui.setSidebarCollapsed(true);
+    ui.setMinimized(true);
+    ui.setMinimized(false);
+  });
+  assert.equal(await activeAnimations(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Expand sidebar' }).count(), 1);
+});
+
+test('spatial motion is disabled and large decimal slider values match a native tick', async t => {
+  const page = await openVine(t, { reducedMotion: 'no-preference' });
+  await page.evaluate(() => {
+    window.ui = VineUI.createVine({ reducedMotion: true });
+    const group = ui.addTab({ id: 'tools', label: 'Tools' }).addGroup({ id: 'general', label: 'General' });
+    group.addToggle({ id: 'enabled', label: 'Enabled' });
+    group.addSlider({ id: 'large', label: 'Large offset', min: 1e15, max: 1e15 + 1, step: .125, value: 1e15 + .625 });
+    group.addSlider({ id: 'decimal', label: 'Decimal', min: .1, max: .3, step: .1 });
+  });
+  const track = page.locator('.switch-track');
+  assert.equal(await track.evaluate(node => getComputedStyle(node, '::before').transitionDuration), '0s');
+  const large = page.getByRole('slider', { name: 'Large offset' });
+  assert.equal(await large.inputValue(), '5');
+  assert.equal(await large.getAttribute('aria-valuenow'), String(1e15 + .625));
+  assert.equal(await large.getAttribute('aria-valuemin'), String(1e15));
+  assert.equal(await large.getAttribute('aria-valuemax'), String(1e15 + 1));
+  await large.press('ArrowRight');
+  assert.equal(await large.inputValue(), '6');
+  assert.equal(await page.evaluate(() => ui.getValue('large')), 1e15 + .75);
+  const decimal = page.getByRole('slider', { name: 'Decimal', exact: true });
+  await decimal.press('End');
+  assert.equal(await page.evaluate(() => ui.getValue('decimal')), .3);
+  assert.equal(await decimal.getAttribute('aria-valuetext'), '0.3');
+});
+
+test('changing palettes immediately gives sidebar text and mark good contrast without panel seams', async t => {
+  const page = await openVine(t);
+  const palettes = await page.evaluate(() => {
+    const ui = VineUI.createVine({ id: 'contrast' });
+    const group = ui.addTab({ id: 'active', label: 'Active' }).addGroup({ id: 'fields', label: 'Fields' });
+    group.addInput({ id: 'name', label: 'Name' });
+    ui.addTab({ id: 'inactive', label: 'Inactive' });
+    const root = document.querySelector('[data-vine=contrast]').shadowRoot;
+    function luminance(color) {
+      const channels = color.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(value => Number(value) / 255);
+      return channels.map(channel => channel < .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
+        .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
+    }
+    function inspect() {
+      const css = (selector, part) => getComputedStyle(root.querySelector(selector), part);
+      const sidebar = css('.sidebar');
+      const background = luminance(sidebar.backgroundColor);
+      const colors = [css('.grip').color, css('.image-mark', '::after').backgroundColor,
+        css('[data-tab=active]').color, css('[data-tab=inactive]').color, css('.fold').color];
+      const ratios = colors.map(color => {
+        const foreground = luminance(color);
+        return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
+      });
+      const widths = [css('.window').borderTopWidth, sidebar.borderInlineEndWidth, css('.field').borderTopWidth];
+      return { ratios, widths };
+    }
+    const dark = inspect();
+    ui.setTheme('light');
+    return [dark, inspect()];
+  });
+  for (const palette of palettes) {
+    assert.ok(palette.ratios.every(ratio => ratio >= 4.5), JSON.stringify(palette.ratios));
+    assert.deepEqual(palette.widths, ['0px', '0px', '0px']);
+  }
+  const input = page.getByRole('textbox', { name: 'Name' });
+  await input.focus();
+  assert.equal(await input.evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
+});
+
+test('persistence restores only the requested panel namespace', async t => {
+  const page = await openVine(t, { reducedMotion: 'reduce' });
+  const result = await page.evaluate(() => {
+    function mount(id, persist) {
+      const x = id === 'persisted' ? 30 : 510;
+      const ui = VineUI.createVine({ id, persist, title: id, x, y: 40, width: 440 });
+      ui.addTab({ id: 'first', label: 'First' }).addGroup({ id: 'g', label: 'Preferences' })
+        .addToggle({ id: 'enabled', label: 'Enabled' });
+      ui.addTab({ id: 'other', label: 'Other' });
+      return ui;
+    }
+
+    const first = mount('persisted', true);
+    first.setValue('enabled', true);
+    first.setTheme('light');
+    first.selectTab('other');
+    first.setSidebarCollapsed(true);
+    first.setMinimized(true);
+    first.destroy();
+    const ephemeral = mount('ephemeral', false);
+    ephemeral.setValue('enabled', true);
+    ephemeral.destroy();
+    window.saved = mount('persisted', true);
+    const separate = mount('separate', true);
+    const fresh = mount('ephemeral', false);
+    return { saved: saved.snapshot(), separate: separate.snapshot(), fresh: fresh.snapshot(), keys: Object.keys(localStorage) };
+  });
+  assert.equal(result.saved.theme, 'light');
+  assert.equal(result.saved.selectedTab, 'other');
+  assert.equal(result.saved.values.enabled, true);
+  assert.equal(result.separate.values.enabled, false);
+  assert.equal(result.fresh.values.enabled, false);
+  assert.deepEqual(result.keys, ['vine-ui:v1:persisted']);
+  const bubble = page.locator('[data-vine=persisted]').getByRole('button', { name: 'Open Vine panel' });
+  await bubble.click();
+  assert.equal(await page.locator('[data-vine=persisted]').getByRole('button', { name: 'Expand sidebar' }).count(), 1);
+});
+
+test('the native demo runs from one offline file and accepts safe host data', async t => {
+  const page = await openPage(t, { reducedMotion: 'reduce' });
+  const errors = [];
+  const external = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => { if (/^https?:/.test(request.url())) external.push(request.url()); });
+  await page.addInitScript(() => {
+    window.hostMessages = [];
+    window.vineNative = json => hostMessages.push(json);
+  });
+  await page.goto(offlineDemo);
+  await page.getByRole('switch', { name: 'Live updates' }).click();
+  const result = await page.evaluate(() => {
+    const message = { v: 1, type: 'set', id: 'status', value: '</script><img onerror="alert(1)"> 🪴' };
+    return { receive: vineConnection.receive(JSON.stringify(message)), sent: hostMessages.map(JSON.parse) };
+  });
+  assert.deepEqual(result.receive, { ok: true });
+  assert.deepEqual(result.sent, [{ v: 1, type: 'change', id: 'enabled', value: true }]);
+  assert.equal(await page.locator('[data-control=status] output').textContent(), '</script><img onerror="alert(1)"> 🪴');
+  assert.equal(await page.locator('.vine-host img').count(), 0);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(external, []);
+});

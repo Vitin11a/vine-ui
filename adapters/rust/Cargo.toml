@@ -1,0 +1,12 @@
+[package]
+name = "vine-ui-bridge"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Vine UI protocol codec for native WebView hosts"
+license = "MIT"
+repository = "https://github.com/Vitin11a/vine-ui"
+include = ["Cargo.toml", "Cargo.lock", "LICENSE", "src/", "tests/"]
+
+[dependencies]
+serde_json = { version = "=1.0.149", features = ["float_roundtrip"] }

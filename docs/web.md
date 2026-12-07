@@ -1,0 +1,94 @@
+# Web integration
+
+[Home](../README.md) · [Wire contract](contract.md) · [Desktop hosts](native.md) · [Roblox](luau.md)
+
+Build with `npm install` and `npm run build` at the repository root. The ESM entry at `packages/web/dist/index.js` includes the renderer's styles and assets, with TypeScript declarations at `packages/web/dist/index.d.ts`. In a classic-script page, load `packages/web/dist/vine-ui.global.js` and use `VineUI.createVine`.
+
+To use the package in a bundler project, run `npm pack --workspace @vine-ui/core` from the built checkout. Install the resulting `vine-ui-core-0.1.0.tgz` from your application with `npm install <path-to-tarball>` and import the API from `@vine-ui/core`. The package is distributed through GitHub.
+
+## Mounting and cleanup
+
+Pass an existing HTML element or `ShadowRoot` as `target`. The panel creates an isolated root inside it. Without a target, it mounts to the document body. The floating panel positions itself within the viewport. In a framework, call the following from the client's mount hook and return its cleanup from the corresponding lifecycle hook.
+
+```js
+import { createVine } from '@vine-ui/core';
+
+export function mountTools(container) {
+  const ui = createVine({ target: container, title: 'My Tools' });
+  const group = ui.addTab({ id: 'general', label: 'General' })
+    .addGroup({ id: 'settings', label: 'Settings' });
+  group.addToggle({ id: 'enabled', label: 'Enabled' });
+  const unsubscribe = ui.on('change', ({ id, value }) => console.log(id, value));
+
+  return () => {
+    unsubscribe();
+    ui.destroy();
+  };
+}
+```
+
+Create one window per mount. Windows have independent controls and event subscriptions. `destroy()` releases the panel DOM, listeners, and animations, and can be called more than once. New operations on a destroyed window throw. Destroy a window before its host framework replaces the mount element.
+
+## Window options
+
+| Option | Type and behavior |
+| --- | --- |
+| `target` | `HTMLElement` or `ShadowRoot` to mount into |
+| `title` | Display title |
+| `theme` | `'dark'` or `'light'` |
+| `width`, `height`, `x`, `y` | Initial size and position in CSS pixels. Defaults to `580 × 400`, centered and clamped to the viewport |
+| `id`, `persist` | Opt in to `localStorage` with `persist: true` and a stable, unique `id`. Use a separate ID for every concurrently persisted panel. The persisted record includes window position, size, sidebar state, and minimized state alongside the snapshot |
+| `reducedMotion` | `'system'` follows `prefers-reduced-motion`. `true` reduces motion explicitly. `false` enables motion explicitly |
+| `branding` | `{ name?, mark? }`. Use `mark: null` to select the neutral fallback, or supply a plain-text mark of at most four Unicode code points |
+| `tokens` | Partial map of theme token names to CSS values |
+
+```js
+const ui = createVine({
+  target: container,
+  title: 'Editor Tools',
+  theme: 'light',
+  branding: { name: 'Studio', mark: 'S' },
+  tokens: { accent: '#17594a', radius: '12px' },
+  reducedMotion: 'system',
+});
+```
+
+The default Vine branding uses the original supplied mark. Passing a custom name uses a neutral fallback unless you provide a mark. `themeTokens` maps `paper`, `sidebar`, `surface`, `hover`, `text`, `muted`, `border`, `accent`, `switchOn`, `switchOff`, and `radius` to their `--vine-*` CSS property names. Set overrides through `tokens` or CSS custom properties inherited from the mount container. Set `--vine-z-index` on the container to control stacking. Check text, focus, and control contrast in every theme you customize.
+
+The panel can be dragged, resized, collapsed to a compact sidebar, or minimized to a reopen button. The wordmark animation can be interrupted by a later window action or cleanup. Reduced motion removes wordmark and switch-knob motion while retaining brief color feedback.
+
+## Tabs, groups, and controls
+
+`ui.addTab({ id, label, icon? })` returns a tab. Its optional icon names are `grid`, `activity`, `sliders`, `settings`, `info`, and `folder`. The package exports the list as `tabIcons`. `tab.addGroup({ id, label })` returns a group. Group methods register controls and return `undefined`.
+
+All IDs match `[A-Za-z0-9_.:-]{1,128}`. Tab IDs are unique per window, group IDs per tab, and control IDs across the whole window. Labels, descriptions, and values render as text. Every control accepts `id`, `label`, and an optional `description`.
+
+| Group method | Options and value |
+| --- | --- |
+| `addToggle` | `value?: boolean`, default `false` |
+| `addSlider` | Required `min`, `max`. `step` defaults to `1`. `value` defaults to `min`. Values must be finite, within range, and aligned to the step from `min`. The range must contain at least one representable increment, and the step count must fit within `Number.MAX_SAFE_INTEGER` |
+| `addSelect` | Nonempty `options: [{ value, label }]` with distinct JSON scalar values. `value` defaults to the first option. Matching preserves type |
+| `addInput` | `value?: string`, default `''`, plus optional `placeholder`. Values are single-line Unicode text |
+| `addButton` | Optional `onClick()`. Buttons have no stored value |
+| `addLabel` | Read-only display with `value` of any JSON scalar type, default `''`. Use `setValue` to update it from code |
+
+Use `onChange(value, event)` on a value control to bind a local callback. A button's `onClick(event)` receives the click event. `ui.on(type, handler)` observes changes across the window and returns an unsubscribe function. Events are `{ type: 'change', id, value }`, `{ type: 'click', id }`, or `{ type: 'destroy' }`. A same-value write emits no change. A regular `ui.setValue(id, value)` is silent, and `ui.setValue(id, value, { emit: true })` opts into change callbacks and bridge forwarding. Read current state with `ui.getValue(id)`.
+
+## State and serialization
+
+Change the presentation with `ui.setTheme('light')`, `ui.selectTab(tabId)`, `ui.setMinimized(true)`, and `ui.setSidebarCollapsed(true)`. Pass `false` to reopen or expand. `ui.snapshot()` returns an object with `{ version: 1, theme, selectedTab, values }`. `selectedTab` is `null` until a tab is registered. `values` maps control IDs to scalar values. Preserve the snapshot as JSON if an application needs its own export or storage.
+
+```js
+const saved = JSON.stringify(ui.snapshot());
+// Re-create the matching tabs and controls before importing saved state.
+ui.restore(JSON.parse(saved));
+```
+
+Restore validates the snapshot before applying values and applies them silently. Reuse IDs when restoring a prior configuration or map old IDs to the current schema in application code. Unknown IDs and invalid values throw. When automatic browser persistence is enabled, values load as their controls are registered and incompatible saved values fall back to the declared default. Keep secret data out of snapshots and browser storage.
+
+## Troubleshooting
+
+- If ESM loading fails from a `file:` URL, use `npm run dev` and open the page over HTTP. The generated offline example is intended to work from disk.
+- If your framework hides or moves the panel, check whether a transformed ancestor creates a new positioning context or a stacking context puts the panel behind other content. Attach the UI after the container exists and keep the container mounted until cleanup.
+- If a slider rejects a value, check `(value - min) / step` and the permitted range. If a select rejects `1`, check whether the registered option was the string `'1'`.
+- If native changes are missing, connect the bridge after registering the controls and inspect the result of `receive(json)`. See the [wire contract](contract.md).

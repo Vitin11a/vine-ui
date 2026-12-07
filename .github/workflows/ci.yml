@@ -1,0 +1,66 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm test
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: web-results-${{ matrix.os }}
+          path: test-results/
+          if-no-files-found: ignore
+  cpp:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: cmake -S adapters/cpp -B build/cpp -DVINE_UI_BUILD_TESTS=ON
+      - run: cmake --build build/cpp --config Release
+      - run: ctest --test-dir build/cpp -C Release --output-on-failure
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --manifest-path adapters/rust/Cargo.toml --locked
+      - run: cargo fmt --manifest-path adapters/rust/Cargo.toml -- --check
+  native-hosts:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build
+      - run: cmake -S examples/cpp -B build/cpp-demo
+      - run: cmake --build build/cpp-demo --config Release
+      - run: cargo build --manifest-path examples/rust/Cargo.toml --locked --features desktop
